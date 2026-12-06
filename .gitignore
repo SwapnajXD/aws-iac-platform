@@ -1,0 +1,41 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+*.auto.tfvars
+*.auto.tfvars.json
+*.tfvars sensitive.tfvars
+*.tfplan
+.terraformrc
+terraform.rc
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*secret*
+*credentials*
+* vault-password*
+
+# Ansible
+*.retry
+vault-password-file
+.vault-pass
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
