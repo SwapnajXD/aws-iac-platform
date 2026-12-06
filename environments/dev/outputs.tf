@@ -22,3 +22,13 @@ output "app_security_group_id" {
   description = "Security group ID for dev application instances."
   value       = module.security.app_security_group_id
 }
+
+output "alb_dns_name" {
+  description = "DNS name of the dev application load balancer."
+  value       = module.alb.dns_name
+}
+
+output "asg_name" {
+  description = "Name of the dev application Auto Scaling Group."
+  value       = module.compute.asg_name
+}

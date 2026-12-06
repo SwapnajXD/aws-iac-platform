@@ -13,7 +13,7 @@ Placeholder: see [network architecture](docs/network-architecture.md).
 - OIDC-based GitHub Actions access and secure Terraform state foundations.
 - GitHub Environment-scoped deployment roles and a pull-request-only plan role.
 - Partial S3 backend configuration with per-environment bucket values supplied through ignored `backend.hcl` files.
-- Blue/green deployment architecture (planned).
+- Blue/green traffic shifting through weighted ALB target groups.
 
 ## Project phases
 
@@ -21,5 +21,5 @@ Placeholder: see [network architecture](docs/network-architecture.md).
 |---|---|---|
 | 0 | State and GitHub OIDC bootstrap | Scaffolded |
 | 1 | Network and security foundations | Implemented for dev |
-| 2 | ALB, compute, IAM, and monitoring | Planned |
+| 2 | ALB, compute, and instance IAM | Implemented for dev |
 | 3 | Deployment automation and blue/green rollout | Planned |
