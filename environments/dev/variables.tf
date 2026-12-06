@@ -1,0 +1,59 @@
+variable "aws_region" {
+  description = "AWS region for the dev environment."
+  type        = string
+  default     = "ap-south-1"
+}
+
+variable "project_name" {
+  description = "Project name used for resource naming and tags."
+  type        = string
+  default     = "aws-iac-platform"
+}
+
+variable "environment" {
+  description = "Deployment environment name."
+  type        = string
+  default     = "dev"
+  validation {
+    condition     = var.environment == "dev"
+    error_message = "This root configuration is specifically for the dev environment."
+  }
+}
+
+variable "ttl" {
+  description = "Lifecycle hint tag for dev resources (for example, an expiry date)."
+  type        = string
+  default     = ""
+}
+
+variable "vpc_cidr" {
+  description = "CIDR range for the dev VPC."
+  type        = string
+  default     = "10.20.0.0/16"
+  validation {
+    condition     = can(cidrnetmask(var.vpc_cidr))
+    error_message = "vpc_cidr must be a valid IPv4 CIDR."
+  }
+}
+
+variable "single_nat_gateway" {
+  description = "Use one NAT gateway in dev to reduce hourly costs."
+  type        = bool
+  default     = true
+}
+
+variable "flow_log_retention_days" {
+  description = "CloudWatch retention period for VPC flow logs."
+  type        = number
+  default     = 30
+}
+
+variable "app_port" {
+  description = "TCP port used by the application behind the ALB."
+  type        = number
+  default     = 8080
+  validation {
+    condition     = var.app_port >= 1 && var.app_port <= 65535
+    error_message = "app_port must be between 1 and 65535."
+  }
+}
