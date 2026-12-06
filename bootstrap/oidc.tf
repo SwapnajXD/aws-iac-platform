@@ -1,18 +1,11 @@
-data "tls_certificate" "github" {
-  url = "https://token.actions.githubusercontent.com"
-}
-
 resource "aws_iam_openid_connect_provider" "github" {
-  url             = "https://token.actions.githubusercontent.com"
-  client_id_list  = ["sts.amazonaws.com"]
-  thumbprint_list = [data.tls_certificate.github.certificates[0].sha1_fingerprint]
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
 }
 
 locals {
-  environment_roles = toset(["dev", "staging", "prod"])
-  oidc_subject = {
-    for environment in local.environment_roles : environment => environment == "prod" ? "repo:${var.github_owner}/${var.github_repo}:environment:prod" : "repo:${var.github_owner}/${var.github_repo}:ref:refs/heads/${environment}"
-  }
+  environment_roles  = toset(["dev", "staging", "prod"])
+  repository_subject = "repo:${var.github_owner}/${var.github_repo}"
 }
 
 resource "aws_iam_role" "github_environment" {
@@ -27,7 +20,7 @@ resource "aws_iam_role" "github_environment" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = local.oidc_subject[each.key]
+          "token.actions.githubusercontent.com:sub" = "${local.repository_subject}:environment:${each.key}"
         }
       }
     }]
@@ -37,6 +30,52 @@ resource "aws_iam_role" "github_environment" {
     Environment = each.key
     ManagedBy   = "terraform"
   }
+}
+
+resource "aws_iam_role" "github_plan" {
+  name = "${var.project_name}-plan-github-actions"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "${local.repository_subject}:pull_request"
+        }
+      }
+    }]
+  })
+  tags = {
+    Project     = var.project_name
+    Environment = "plan"
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "github_plan_readonly" {
+  role       = aws_iam_role.github_plan.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+resource "aws_iam_role_policy" "github_plan_state_access" {
+  name = "terraform-state-plan-access"
+  role = aws_iam_role.github_plan.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = ["s3:GetObject", "s3:ListBucket"]
+        Resource = [
+          aws_s3_bucket.terraform_state.arn,
+          "${aws_s3_bucket.terraform_state.arn}/*"
+        ]
+      },
+    ]
+  })
 }
 
 # TODO: Replace this intentionally empty placeholder with narrowly scoped deployment permissions after deployment modules exist.
@@ -51,6 +90,9 @@ resource "aws_iam_role_policy" "github_placeholder" {
 }
 
 output "github_role_arns" {
-  description = "IAM role ARNs assumed by GitHub Actions for each environment."
-  value       = { for environment, role in aws_iam_role.github_environment : environment => role.arn }
+  description = "IAM role ARNs assumed by GitHub Actions for each environment and pull request plans."
+  value = merge(
+    { for environment, role in aws_iam_role.github_environment : environment => role.arn },
+    { plan = aws_iam_role.github_plan.arn }
+  )
 }
