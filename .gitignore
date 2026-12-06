@@ -9,6 +9,7 @@ crash.*.log
 *.auto.tfvars.json
 *.tfvars sensitive.tfvars
 *.tfplan
+backend.hcl
 .terraformrc
 terraform.rc
 

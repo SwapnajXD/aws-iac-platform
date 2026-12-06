@@ -1,4 +1,4 @@
-TF_DIRS := bootstrap modules/vpc modules/security environments/dev
+TF_DIRS := bootstrap $(wildcard environments/*)
 
 .PHONY: fmt validate lint
 fmt:

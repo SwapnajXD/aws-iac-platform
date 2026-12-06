@@ -11,6 +11,8 @@ Placeholder: see [network architecture](docs/network-architecture.md).
 - Reusable Terraform modules and isolated environment state.
 - Private EC2 networking behind a public load balancer.
 - OIDC-based GitHub Actions access and secure Terraform state foundations.
+- GitHub Environment-scoped deployment roles and a pull-request-only plan role.
+- Partial S3 backend configuration with per-environment bucket values supplied through ignored `backend.hcl` files.
 - Blue/green deployment architecture (planned).
 
 ## Project phases
