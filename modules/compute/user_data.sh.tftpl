@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+docker pull "${app_image}"
+docker run --detach --restart unless-stopped --name app --publish "${app_port}:${container_port}" "${app_image}"
