@@ -21,9 +21,12 @@ variable "environment" {
 }
 
 variable "ttl" {
-  description = "Lifecycle hint tag for dev resources (for example, an expiry date)."
+  description = "Expiry date tag for dev resources in YYYY-MM-DD format."
   type        = string
-  default     = ""
+  validation {
+    condition     = can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", var.ttl)) && can(formatdate("YYYY-MM-DD", var.ttl))
+    error_message = "ttl must be a valid date in YYYY-MM-DD format."
+  }
 }
 
 variable "vpc_cidr" {
