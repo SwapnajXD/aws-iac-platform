@@ -1,1 +1,12 @@
 bucket = "REPLACE-WITH-BOOTSTRAP-STATE-BUCKET"
+endpoints = {
+  s3       = "http://hermes:4566"
+  dynamodb = "http://hermes:4566"
+}
+access_key                  = "test"
+secret_key                  = "test"
+skip_credentials_validation = true
+skip_region_validation      = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+use_path_style              = true

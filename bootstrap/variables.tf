@@ -1,7 +1,17 @@
 variable "aws_region" {
-  description = "AWS region for the state resources and GitHub OIDC provider."
+  description = "AWS-compatible region reported to Floci for the state resources and IAM configuration."
   type        = string
   default     = "ap-south-1"
+}
+
+variable "floci_endpoint" {
+  description = "Hermes Floci AWS-compatible API endpoint reachable from Artemis."
+  type        = string
+  default     = "http://hermes:4566"
+  validation {
+    condition     = can(regex("^https?://[^/:]+:4566$", var.floci_endpoint))
+    error_message = "floci_endpoint must be a reachable Floci host using port 4566."
+  }
 }
 
 variable "state_bucket_name" {
