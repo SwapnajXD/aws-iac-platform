@@ -1,5 +1,5 @@
-# CI/CD security notes
+# CI/CD and Floci
 
-GitHub Actions deployment roles require the matching `dev`, `staging`, or `prod` GitHub Environment. Pull request workflows use the repository-scoped `plan` role with `ReadOnlyAccess` and read-only access to the Terraform state bucket.
+This repository targets the Floci service running on Hermes in the homelab. The IAM deployment and plan roles model AWS trust and permissions inside the emulator; they are not usable as GitHub Actions credentials for a real AWS account. Terraform runs from a machine that can reach Hermes on port 4566, and provider/backend authentication uses only the dummy credential values `test`.
 
-Run pull request plans with `-lock=false`. The plan role has no DynamoDB permissions, so it cannot acquire, modify, or release a state lock. State read access can expose values stored in Terraform state; never store secrets or passwords in Terraform-managed resources or state.
+If local PR plan automation is added, run Terraform with `-lock=false`. The plan role has no DynamoDB permissions. State read access can expose stored values, so never store secrets or passwords in Terraform-managed resources or state.

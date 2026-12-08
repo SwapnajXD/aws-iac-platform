@@ -1,15 +1,15 @@
-# Terraform state bootstrap
+# Floci bootstrap and state
 
-This directory creates the shared S3 state bucket, DynamoDB lock table, GitHub Actions OIDC provider, and per-environment deployment roles. Bootstrap itself uses local state; preserve that state securely and back it up.
+This directory creates the S3-compatible state bucket, DynamoDB-compatible lock table, and IAM/OIDC resources inside the Floci service running on Hermes. Bootstrap uses local Terraform state. These resources exist only in the homelab emulator; they do not create AWS cloud resources.
 
-## One-time run order
+## Start and bootstrap
 
-1. Set `github_owner`, `github_repo`, and a globally unique `state_bucket_name` in a local, untracked tfvars file.
-2. Run `terraform init`, `terraform fmt`, and `terraform validate` here.
-3. Review `terraform plan`, then apply this bootstrap once from an authorized operator workstation.
-4. Record the bucket/table outputs. In each environment directory, copy `backend.hcl.example` to the ignored `backend.hcl`, set its `bucket`, then initialize with `terraform init -backend-config=backend.hcl`.
-5. Each environment's `backend.tf` defines the shared backend settings, while the config file supplies the bucket and its own state key. Migrate existing state only after confirming the bucket and lock table exist.
+1. From Artemis, use `http://hermes:4566` (verified reachable) or set `TF_VAR_floci_endpoint` if Hermes's hostname changes.
+2. Run `terraform init` and `terraform validate` in this directory. The AWS provider is configured with Hermes Floci endpoints and dummy `test` credentials.
+3. Keep bootstrap's own Terraform state local. Create the state bucket and lock table in Floci before initializing environment backends.
+4. Record the bucket/table outputs. In each environment directory, copy `backend.hcl.example` to the ignored `backend.hcl`, set `bucket` to the Floci state bucket name, then initialize with `terraform init -backend-config=backend.hcl`.
+5. Each environment has its own state key and uses Hermes Floci's shared DynamoDB lock table.
 
-Terraform 1.10+ can also use native S3 state locking (`use_lockfile = true`). This project currently provisions DynamoDB locking for compatibility with the stated backend requirements.
+The environment backend examples set the Hermes Floci S3 and DynamoDB endpoints, path-style S3 access, and dummy credentials. Do not replace these with real AWS credentials. Floci supports the S3 backend and DynamoDB locking used here. Terraform 1.10+ can also lock natively in S3, but this project keeps the DynamoDB table for compatibility with the backend design.
 
-The GitHub `dev`, `staging`, and `prod` roles each require the matching GitHub Environment subject. The separate `plan` role trusts pull request tokens from this repository and receives AWS `ReadOnlyAccess` plus S3 state read access. PR plans must use `-lock=false`; the plan role has no DynamoDB lock-table permissions.
+The IAM roles and OIDC provider are local emulated resources. They do not let GitHub Actions assume roles in a real AWS account. PR plan workflows use `-lock=false`; the plan role has no DynamoDB lock-table permissions.
