@@ -1,5 +1,10 @@
 data "aws_ssm_parameter" "amazon_linux_2023" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  count = var.ami_id == "" ? 1 : 0
+  name  = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+}
+
+locals {
+  image_id = var.ami_id != "" ? var.ami_id : data.aws_ssm_parameter.amazon_linux_2023[0].value
 }
 
 locals {
@@ -12,7 +17,7 @@ locals {
 
 resource "aws_launch_template" "this" {
   name                   = "${var.name}-launch-template"
-  image_id               = data.aws_ssm_parameter.amazon_linux_2023.value
+  image_id               = local.image_id
   instance_type          = var.instance_type
   key_name               = null
   ebs_optimized          = true
@@ -46,6 +51,7 @@ resource "aws_launch_template" "this" {
     app_image      = var.app_image
     app_port       = var.app_port
     container_port = var.container_port
+    floci_mode     = var.floci_mode
   }))
   tag_specifications {
     resource_type = "instance"

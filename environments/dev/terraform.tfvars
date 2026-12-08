@@ -6,3 +6,5 @@ vpc_cidr                = "10.20.0.0/16"
 single_nat_gateway      = true
 flow_log_retention_days = 30
 app_port                = 8080
+ami_id                  = "ami-0abcdef1234567893"
+floci_mode              = true

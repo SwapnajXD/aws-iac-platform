@@ -19,6 +19,16 @@ variable "instance_type" {
   default     = "t3.micro"
 }
 
+variable "ami_id" {
+  description = "Optional AMI ID override for emulators or pinned images; leave empty to resolve the current Amazon Linux 2023 AMI from SSM in AWS."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ami_id == "" || can(regex("^ami-[A-Za-z0-9]+$", var.ami_id))
+    error_message = "ami_id must be empty or use the AMI ID format ami-... ."
+  }
+}
+
 variable "instance_profile_name" {
   description = "IAM instance profile attached to the launch template."
   type        = string
@@ -137,6 +147,12 @@ variable "container_port" {
     condition     = var.container_port >= 1 && var.container_port <= 65535
     error_message = "container_port must be between 1 and 65535."
   }
+}
+
+variable "floci_mode" {
+  description = "Run the Floci dev web server directly in its EC2 container instead of starting Docker-in-Docker. Keep false for AWS."
+  type        = bool
+  default     = false
 }
 
 variable "tags" {

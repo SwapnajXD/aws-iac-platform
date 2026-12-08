@@ -56,6 +56,8 @@ module "compute" {
   project_name          = var.project_name
   environment           = var.environment
   instance_type         = "t3.micro"
+  ami_id                = var.ami_id
+  floci_mode            = var.floci_mode
   min_size              = 1
   desired_capacity      = 1
   max_size              = 2

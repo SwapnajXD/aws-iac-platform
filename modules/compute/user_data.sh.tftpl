@@ -1,7 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 
-dnf install -y docker
-systemctl enable --now docker
-docker pull "${app_image}"
-docker run --detach --restart unless-stopped --name app --publish "${app_port}:${container_port}" "${app_image}"
+if [ "${floci_mode}" = "true" ]; then
+  # Floci runs EC2 as a container, so a nested Docker daemon is not available.
+  dnf install -y nginx
+  cat > /etc/nginx/conf.d/floci-app.conf <<'NGINX'
+server {
+    listen ${app_port};
+    server_name _;
+    location / {
+        default_type text/plain;
+        return 200 "Hello from the Floci dev app";
+    }
+}
+NGINX
+  nginx -t
+  nginx
+else
+  dnf install -y docker
+  systemctl enable --now docker
+  docker pull "${app_image}"
+  docker run --detach --restart unless-stopped --name app --publish "${app_port}:${container_port}" "${app_image}"
+fi
