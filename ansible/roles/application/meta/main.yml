@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: AwsIacPlatform
+  license: MIT
+  role_name: application
+  description: Pull, run, and health-check the desired application image.
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Amazon
+      versions: ["all"]
+dependencies: []

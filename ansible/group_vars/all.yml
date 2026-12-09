@@ -1,0 +1,8 @@
+---
+project_name: aws-iac-platform
+app_port: 8080
+container_port: 80
+app_health_path: /
+docker_package_name: docker
+docker_service_name: docker
+ansible_python_interpreter: auto_silent

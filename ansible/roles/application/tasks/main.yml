@@ -1,0 +1,71 @@
+---
+- name: Authenticate to private ECR when configured
+  when: ecr_registry | default('') | length > 0
+  block:
+    - name: Obtain a short-lived private ECR password
+      ansible.builtin.command:
+        argv:
+          - aws
+          - ecr
+          - get-login-password
+          - --region
+          - "{{ aws_region }}"
+      register: application_ecr_password
+      changed_when: false
+      no_log: true
+    - name: Log in to the configured private ECR registry
+      community.docker.docker_login:
+        registry_url: "{{ ecr_registry }}"
+        username: AWS
+        password: "{{ application_ecr_password.stdout }}"
+        reauthorize: true
+      no_log: true
+- name: Retrieve optional runtime application secrets
+  when: secret_parameter_name | default('') | length > 0
+  block:
+    - name: Read runtime secret from AWS Secrets Manager
+      ansible.builtin.command:
+        argv:
+          - aws
+          - secretsmanager
+          - get-secret-value
+          - --secret-id
+          - "{{ secret_parameter_name }}"
+          - --query
+          - SecretString
+          - --output
+          - text
+      register: application_runtime_secret
+      changed_when: false
+      no_log: true
+    - name: Convert runtime secret JSON to container environment variables
+      ansible.builtin.set_fact:
+        application_secret_environment: "{{ application_runtime_secret.stdout | from_json }}"
+      no_log: true
+- name: Pull the desired tagged application image
+  community.docker.docker_image:
+    name: "{{ app_image }}"
+    source: pull
+- name: Run the desired application release
+  community.docker.docker_container:
+    name: app
+    image: "{{ app_image }}"
+    state: started
+    restart_policy: unless-stopped
+    recreate: true
+    published_ports:
+      - "{{ app_port }}:{{ container_port }}"
+    env: "{{ (app_environment | default({})) | combine(application_secret_environment | default({})) }}"
+    labels:
+      release.source_commit: "{{ release_source_commit | default('unknown') }}"
+      release.image_digest: "{{ app_image }}"
+  no_log: "{{ (application_secret_environment | default({}) | length) > 0 }}"
+- name: Wait for application health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ app_port }}{{ app_health_path | default('/') }}"
+    status_code: 200
+    timeout: 5
+  register: application_health
+  retries: 18
+  delay: 10
+  until: application_health.status == 200

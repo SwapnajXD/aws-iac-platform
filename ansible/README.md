@@ -1,0 +1,53 @@
+# Ansible deployment
+
+Ansible owns host and application configuration. Terraform owns networking, IAM, the ASG, and the desired immutable release reference (`app_image`, artifact object key, and SHA-256). The same `base`, `docker`, and `application` roles run locally on a new AWS instance from the bootstrap artifact and remotely from the controller through `amazon.aws.aws_ssm`. There is no SSH transport or ingress.
+
+## Layout and prerequisites
+
+- `requirements.txt` pins ansible-core and its AWS Python SDK.
+- `requirements.yml` pins `amazon.aws` and `community.docker`; the packaging script vendors their exact resolved collection tarballs into the artifact.
+- `inventory/aws_ec2.yml` includes only running instances tagged with this project and selected `DEPLOY_ENV`.
+- `playbooks/bootstrap.yml`, `deploy.yml`, and `verify.yml` perform first boot, controller deployment, and health checking.
+- Roles are idempotent. Application task output that could reveal credentials uses `no_log`.
+
+Install the pinned controller packages and collections using the requirements files. Controller requirements for SSM include valid AWS credentials for the intended account/region, AWS CLI, Session Manager plugin, Python/boto3, a working SSM agent on targets, instance profile `AmazonSSMManagedInstanceCore`, and network reachability from instances to SSM/ssmmessages/ec2messages as applicable. `amazon.aws.aws_ssm` file transfer uses S3. Set `ANSIBLE_SSM_TRANSFER_BUCKET` to a dedicated bucket; grant the controller identity narrowly scoped multipart/object access to its transfer prefix and require TLS, encryption, public access blocking, versioning, and lifecycle cleanup. This is separate from the read-only instance bootstrap artifact bucket.
+
+With no NAT, instances need private package mirrors or pre-baked packages and VPC endpoints for every service they use. SSM requires its interface endpoints; private ECR needs ECR API and Docker endpoints plus S3 for image layers. Public registries and public package repositories require NAT or an equivalent egress path. No endpoints or mirrors are created by this project. The SSM plugin also needs controller-side AWS API access.
+
+## Artifact build and publication
+
+Build from a reviewed commit with an immutable release label:
+
+```bash
+./scripts/package-ansible-artifact.sh v1.0.0 ./dist
+```
+
+The command downloads the pinned Galaxy collections, vendors them, creates `ansible-v1.0.0.tar.gz`, and writes its SHA-256. Publish separately, only from an approved workstation identity and after creating/reviewing the dedicated bucket:
+
+```bash
+./scripts/publish-ansible-artifact.sh ARTIFACT_BUCKET v1.0.0 ./dist/ansible-v1.0.0.tar.gz SHA256_FROM_OUTPUT
+```
+
+The publisher verifies the checksum before upload. Use a dedicated bucket with S3 Block Public Access, bucket-owner-enforced ownership, versioning, default SSE-KMS or SSE-S3 encryption, TLS-only bucket policy, and narrowly scoped publisher `PutObject`/multipart permissions. Bootstrap instances receive only `s3:GetObject` on `releases/*`. Enable CloudTrail data events if required by the deployment audit policy. Apply lifecycle retention only to old non-current versions after confirming rollback retention. Bucket creation and security review are separate infrastructure work; scripts do not create buckets or AWS resources.
+
+Do not update Terraform release inputs until the object is published and independently verified. Supply `ansible_artifact_bucket`, the key `releases/ansible/v1.0.0/ansible.tar.gz`, and the 64-character digest. The launch-template update triggers the existing rolling ASG instance refresh. A fresh instance downloads the immutable artifact, verifies its checksum, and runs the canonical roles before it can pass the ALB health checks. User data emits output to `/var/log/user-data.log` and CloudWatch bootstrap failure metric; bootstrap exits non-zero on checksum, download, Ansible, or application health failure. Validate that ASG ELB health checks replace failed instances as intended in AWS before production use.
+
+## Controller deployment and rollback
+
+Select only the intended environment and transfer bucket:
+
+```bash
+export DEPLOY_ENV=dev
+export ANSIBLE_SSM_TRANSFER_BUCKET=APPROVED_SSM_TRANSFER_BUCKET
+ansible-inventory --graph
+ansible-playbook playbooks/deploy.yml
+ansible-playbook playbooks/verify.yml
+```
+
+The inventory filters `Project=aws-iac-platform`, exact `Environment`, and `instance-state-name=running`. `ansible_connection` is `amazon.aws.aws_ssm`; there is no SSH fallback. Keep application runtime secrets in Secrets Manager (or a separately designed SSM parameter integration), pass only the secret identifier, and scope `GetSecretValue` to its ARN. Never put secret values in tfvars, Terraform outputs, user data, release artifacts, or command-line arguments. Use Ansible `no_log` for retrieval and any task consuming secret variables. Terraform state can contain infrastructure metadata and must retain its backend encryption/access controls.
+
+Terraform owns desired image/artifact references; Ansible applies the same roles to existing instances serially and checks local application readiness. Roll back by selecting the previous immutable image and artifact key/checksum, then using the normal reviewed Terraform deployment/ASG refresh procedure. Do not use mutable `latest` tags. Blue/green deployment remains deferred.
+
+## Floci verification boundary
+
+When `floci_mode=true`, Terraform user data installs Nginx directly in the emulated EC2 container. Floci does not validate AWS SSM Session Manager, Docker-in-Docker, S3 bootstrap download, ECR authentication, ASG refresh, or real AWS IAM. Local verification is limited to YAML/Ansible syntax, artifact construction/checksum, and Terraform configuration validation. Do not point the AWS dynamic inventory at Floci.

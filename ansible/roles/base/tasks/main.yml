@@ -1,0 +1,13 @@
+---
+- name: Install required host utilities
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - curl
+      - awscli-2
+    state: present
+- name: Ensure time synchronization service is enabled
+  ansible.builtin.service:
+    name: chronyd
+    enabled: true
+    state: started

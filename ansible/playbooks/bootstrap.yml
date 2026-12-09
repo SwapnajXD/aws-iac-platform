@@ -1,0 +1,9 @@
+---
+- name: Bootstrap a newly launched application instance
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - base
+    - docker
+    - application

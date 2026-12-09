@@ -1,0 +1,24 @@
+---
+plugin: amazon.aws.aws_ec2
+regions:
+  - ap-south-1
+filters:
+  instance-state-name: running
+  "tag:Project": aws-iac-platform
+  "tag:Environment": "{{ lookup('env', 'DEPLOY_ENV') }}"
+keyed_groups:
+  - key: tags.Environment
+    prefix: env
+    separator: "_"
+hostnames:
+  - instance_id
+compose:
+  ansible_host: instance_id
+  ansible_connection: amazon.aws.aws_ssm
+  ansible_aws_ssm_region: placement.region
+  ansible_aws_ssm_instance_id: instance_id
+  ansible_aws_ssm_bucket_name: "lookup('env', 'ANSIBLE_SSM_TRANSFER_BUCKET')"
+  ansible_aws_ssm_bucket_sse_mode: AES256
+  ansible_aws_ssm_timeout: 300
+  ansible_user: "'ec2-user'"
+strict: true
