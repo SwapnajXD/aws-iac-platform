@@ -1,4 +1,5 @@
-bucket = "REPLACE-WITH-BOOTSTRAP-STATE-BUCKET"
+# Floci backend. Keep DynamoDB locking for Floci API compatibility.
+bucket = "REPLACE-WITH-FLOCI-STATE-BUCKET"
 endpoints = {
   s3       = "http://hermes:4566"
   dynamodb = "http://hermes:4566"

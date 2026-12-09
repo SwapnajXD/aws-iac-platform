@@ -1,20 +1,21 @@
 # Project rules
 
-- Use Floci as the local target for all AWS-compatible Terraform APIs. Do not target a real AWS account or endpoint.
-- Terraform uses the standard HashiCorp AWS provider because Floci emulates AWS APIs. Use the Floci service running on Hermes at `http://hermes:4566` from Artemis; override `floci_endpoint` only when needed for the same homelab service.
+- Use Floci as the local AWS development and validation environment. Real AWS is the final deployment and verification target; explicitly select the intended target before initialization or planning.
+- Terraform uses the standard HashiCorp AWS provider because Floci emulates AWS APIs. Floci uses `http://hermes:4566` from Artemis and literal dummy credentials `test`. Provider endpoint overrides are Floci-only and must not be present in real AWS configuration.
 - The default AWS-compatible region is `ap-south-1`.
-- Floci's local provider/backend authentication may use the literal dummy credentials `test`; never use real or static AWS credentials.
+- Floci's local provider/backend authentication may use literal dummy credentials `test`; never commit credentials. Real AWS uses the operator's approved short-lived identity chain.
 - Compute is modeled as an EC2 Auto Scaling Group in private subnets behind a public ALB. Do not use ECS.
 - Model access with SSM Session Manager only. Do not add SSH, key pairs, port 22, or bastions.
-- IAM/OIDC resources are emulated locally; do not configure GitHub Actions to assume roles in a real AWS account.
-- State uses Floci's S3-compatible API with versioning, encryption, and public access blocked, plus its DynamoDB-compatible lock table.
+- Existing Floci IAM/OIDC resources are local emulation only. Real AWS GitHub Actions may use separately provisioned, reviewed, narrowly scoped OIDC roles with no long-lived credentials; never reuse Floci roles.
+- Both state backends require versioning, encryption, public access blocking, TLS-only access, and narrowly scoped permissions. Floci uses its S3-compatible API with the DynamoDB-compatible lock table. Real AWS uses S3 native state locking (`use_lockfile = true`) and Terraform >= 1.10. Document migration/recovery; do not migrate state without explicit approval.
 - Environments are `dev`, `staging`, and `prod`, with separate state keys and shared modules.
-- Blue/green deployments use two ALB target groups and a weighted listener. Rollback means flipping the weights.
+- EC2, Docker, Ansible, and ALB remain the primary deployment architecture. Defer blue/green until the standard deployment lifecycle is verified.
 - The application image is built in the separate `demo-web-app` repository and published to ECR. This repository only references the image tag.
-- Terraform version must be >= 1.9 and the AWS provider constraint is `~> 5.0`; pin tool/provider versions.
+- Terraform version must be >= 1.10 for real AWS S3 native state locking; Floci retains DynamoDB locking. The AWS provider constraint is `~> 5.0`; pin tool/provider versions.
 - Every module contains `main.tf`, `variables.tf`, `outputs.tf`, and `README.md`. Variables have descriptions and sensible validation.
 - Tag all resources with `Project`, `Environment`, and `ManagedBy = "terraform"`; add `TTL` in dev.
 - Use least-privilege IAM. Any wildcard action or resource needs a code comment explaining why it is necessary.
 - Never hardcode account IDs, ARNs, or real secrets.
 - Run `terraform fmt` and `terraform validate` before finishing each task. Validation must not require real AWS credentials.
+- At task completion, group changes into multiple logical Git commits and push them to `origin`; never include credentials, state files, or local provider data.
 - Never run `terraform apply` or `terraform destroy`. Run plans only when explicitly asked.

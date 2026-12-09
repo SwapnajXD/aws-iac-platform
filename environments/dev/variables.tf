@@ -4,6 +4,16 @@ variable "aws_region" {
   default     = "ap-south-1"
 }
 
+variable "target" {
+  description = "Explicit API target: floci for local development, or aws for the final deployment target."
+  type        = string
+  default     = "floci"
+  validation {
+    condition     = contains(["floci", "aws"], var.target)
+    error_message = "target must be either floci or aws."
+  }
+}
+
 variable "floci_endpoint" {
   description = "Hermes Floci AWS-compatible API endpoint reachable from Artemis."
   type        = string
@@ -49,16 +59,190 @@ variable "vpc_cidr" {
   }
 }
 
-variable "single_nat_gateway" {
-  description = "Use one NAT gateway in dev to reduce hourly costs."
+
+
+variable "availability_zones" {
+  description = "Optional explicit AZ selection; empty selects two available zones."
+  type        = list(string)
+  default     = []
+}
+
+variable "public_subnet_cidrs" {
+  description = "Public subnet CIDRs, one per selected AZ."
+  type        = list(string)
+  default     = ["10.20.0.0/24", "10.20.1.0/24"]
+}
+
+variable "private_subnet_cidrs" {
+  description = "Private subnet CIDRs, one per selected AZ."
+  type        = list(string)
+  default     = ["10.20.10.0/24", "10.20.11.0/24"]
+}
+
+variable "nat_strategy" {
+  description = "Private subnet egress: none, one shared NAT, or one NAT per selected AZ."
+  type        = string
+  default     = "single"
+  validation {
+    condition     = contains(["none", "single", "per_az"], var.nat_strategy)
+    error_message = "nat_strategy must be none, single, or per_az."
+  }
+}
+
+variable "enable_flow_logs" {
+  description = "Create VPC Flow Logs; AWS ingestion and storage incur charges."
   type        = bool
   default     = true
+}
+
+variable "allowed_client_cidrs" {
+  description = "IPv4 CIDRs allowed to reach the public ALB."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+  validation {
+    condition     = length(var.allowed_client_cidrs) > 0 && alltrue([for cidr in var.allowed_client_cidrs : can(cidrnetmask(cidr))])
+    error_message = "allowed_client_cidrs must contain valid IPv4 CIDRs."
+  }
+}
+
+variable "certificate_arn" {
+  description = "Optional ACM certificate ARN. HTTPS ingress/listener are enabled only when set."
+  type        = string
+  default     = ""
+}
+
+variable "app_egress_cidrs" {
+  description = "IPv4 destinations application instances may reach; default preserves existing external dependency access."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+  validation {
+    condition     = length(var.app_egress_cidrs) > 0 && alltrue([for cidr in var.app_egress_cidrs : can(cidrnetmask(cidr))])
+    error_message = "app_egress_cidrs must contain valid IPv4 CIDRs."
+  }
 }
 
 variable "flow_log_retention_days" {
   description = "CloudWatch retention period for VPC flow logs."
   type        = number
   default     = 30
+}
+
+variable "instance_type" {
+  description = "EC2 instance type for the dev Auto Scaling Group."
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "min_size" {
+  description = "Minimum EC2 capacity for the dev Auto Scaling Group."
+  type        = number
+  default     = 1
+}
+
+variable "desired_capacity" {
+  description = "Desired EC2 capacity for the dev Auto Scaling Group."
+  type        = number
+  default     = 1
+}
+
+variable "max_size" {
+  description = "Maximum EC2 capacity for the dev Auto Scaling Group."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.min_size >= 0 && floor(var.min_size) == var.min_size && var.min_size <= var.desired_capacity && floor(var.desired_capacity) == var.desired_capacity && var.desired_capacity <= var.max_size && floor(var.max_size) == var.max_size
+    error_message = "ASG capacity must be whole numbers satisfying 0 <= min_size <= desired_capacity <= max_size."
+  }
+}
+
+variable "app_image" {
+  description = "Tagged container image to run; use demo-web-app's published tag for deployment."
+  type        = string
+  default     = "nginx:1.27.5-alpine"
+  validation {
+    condition     = (can(regex("^[^@]+:[^/:@]+$", trimspace(var.app_image))) && !endswith(lower(trimspace(var.app_image)), ":latest") && (var.ecr_registry == "" || startswith(var.app_image, "${var.ecr_registry}/"))) || (can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/.+@sha256:[a-f0-9]{64}$", trimspace(var.app_image))) && var.ecr_registry != "" && var.ecr_repository_arn != "" && startswith(var.app_image, "${var.ecr_registry}/"))
+    error_message = "app_image must use an explicit non-latest tag or immutable ECR sha256 digest and match ecr_registry when configured."
+  }
+}
+
+variable "ecr_registry" {
+  description = "Optional private ECR registry hostname; empty preserves public registry pulls."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ecr_registry == "" || can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com$", var.ecr_registry))
+    error_message = "ecr_registry must be empty or an ECR registry hostname."
+  }
+}
+
+variable "ecr_repository_arn" {
+  description = "Optional ECR repository ARN corresponding to ecr_registry, used to scope instance image-pull permissions."
+  type        = string
+  default     = ""
+  validation {
+    condition     = (var.ecr_registry == "") == (var.ecr_repository_arn == "") && (var.ecr_repository_arn == "" || can(regex("^arn:[^:]+:ecr:[^:]+:[0-9]{12}:repository/.+$", var.ecr_repository_arn)))
+    error_message = "Configure both ecr_registry and a valid ecr_repository_arn, or leave both empty."
+  }
+}
+
+variable "health_check_path" {
+  description = "ALB target health endpoint path."
+  type        = string
+  default     = "/"
+  validation {
+    condition     = startswith(var.health_check_path, "/")
+    error_message = "health_check_path must start with '/'."
+  }
+}
+
+variable "healthy_threshold" {
+  description = "Successful ALB checks required to mark a target healthy."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.healthy_threshold >= 2 && var.healthy_threshold <= 10 && floor(var.healthy_threshold) == var.healthy_threshold
+    error_message = "healthy_threshold must be an integer from 2 through 10."
+  }
+}
+
+variable "unhealthy_threshold" {
+  description = "Failed ALB checks required to mark a target unhealthy."
+  type        = number
+  default     = 3
+  validation {
+    condition     = var.unhealthy_threshold >= 2 && var.unhealthy_threshold <= 10 && floor(var.unhealthy_threshold) == var.unhealthy_threshold
+    error_message = "unhealthy_threshold must be an integer from 2 through 10."
+  }
+}
+
+variable "health_check_interval" {
+  description = "Seconds between ALB target health checks."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.health_check_interval >= 5 && var.health_check_interval <= 300 && floor(var.health_check_interval) == var.health_check_interval
+    error_message = "health_check_interval must be an integer from 5 through 300 seconds."
+  }
+}
+
+variable "health_check_timeout" {
+  description = "Seconds to wait for an ALB health check response."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.health_check_timeout >= 2 && var.health_check_timeout <= 120 && floor(var.health_check_timeout) == var.health_check_timeout && var.health_check_timeout < var.health_check_interval
+    error_message = "health_check_timeout must be an integer from 2 through 120 seconds and less than the interval."
+  }
+}
+
+variable "health_check_grace_period" {
+  description = "Seconds the ASG waits before acting on EC2 health status after launch."
+  type        = number
+  default     = 180
+  validation {
+    condition     = var.health_check_grace_period >= 0 && floor(var.health_check_grace_period) == var.health_check_grace_period
+    error_message = "health_check_grace_period must be a non-negative integer."
+  }
 }
 
 variable "app_port" {
@@ -82,7 +266,61 @@ variable "ami_id" {
 }
 
 variable "floci_mode" {
-  description = "Use the Floci-compatible in-container web server. Set false before deploying this environment to AWS."
+  description = "Use the Floci-compatible in-container web server. This must be false for real AWS."
   type        = bool
   default     = false
+  validation {
+    condition     = !var.floci_mode || var.target == "floci"
+    error_message = "floci_mode can only be enabled when target is floci."
+  }
+}
+
+variable "ansible_artifact_bucket" {
+  description = "Pre-created private S3 bucket for immutable Ansible bootstrap artifacts; required for AWS mode."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.target == "floci" || var.ansible_artifact_bucket != ""
+    error_message = "AWS target requires ansible_artifact_bucket."
+  }
+}
+
+variable "ansible_artifact_key" {
+  description = "Versioned Ansible artifact object key used by new ASG instances."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.target == "floci" || can(regex("^releases/ansible/v[0-9]+([.-][A-Za-z0-9]+)*/ansible\\.tar\\.gz$", var.ansible_artifact_key))
+    error_message = "AWS target requires a versioned key releases/ansible/vN/ansible.tar.gz."
+  }
+}
+
+variable "ansible_artifact_sha256" {
+  description = "SHA-256 digest of the selected immutable Ansible artifact."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.target == "floci" || can(regex("^[a-fA-F0-9]{64}$", var.ansible_artifact_sha256))
+    error_message = "AWS target requires a 64-character artifact SHA-256."
+  }
+}
+
+variable "secret_arn" {
+  description = "Optional Secrets Manager secret ARN retrieved only at runtime; never put secret values in Terraform inputs."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.secret_arn == "" || can(regex("^arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+$", var.secret_arn))
+    error_message = "secret_arn must be empty or a Secrets Manager secret ARN."
+  }
+}
+
+variable "release_source_commit" {
+  description = "Application source commit from the selected immutable release manifest."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.release_source_commit == "" || can(regex("^[0-9a-f]{40}$", var.release_source_commit))
+    error_message = "release_source_commit must be empty or a 40-character lowercase commit SHA."
+  }
 }

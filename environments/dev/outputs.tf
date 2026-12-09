@@ -32,3 +32,38 @@ output "asg_name" {
   description = "Name of the dev application Auto Scaling Group."
   value       = module.compute.asg_name
 }
+
+output "availability_zones" {
+  description = "Availability zones selected for this environment's subnets."
+  value       = module.vpc.availability_zones
+}
+
+output "subnet_cidrs" {
+  description = "Public and private subnet CIDRs keyed by subnet name."
+  value       = module.vpc.subnet_cidrs
+}
+
+output "public_route_table_id" {
+  description = "Route table associated with the public subnets."
+  value       = module.vpc.public_route_table_id
+}
+
+output "private_route_table_ids" {
+  description = "Private route table IDs determined by the NAT strategy."
+  value       = module.vpc.private_route_table_ids
+}
+
+output "nat_strategy" {
+  description = "Private subnet egress strategy selected for this environment."
+  value       = module.vpc.nat_strategy
+}
+
+output "nat_gateway_ids" {
+  description = "NAT gateway IDs; empty for the none strategy."
+  value       = module.vpc.nat_gateway_ids
+}
+
+output "flow_logs_enabled" {
+  description = "Whether VPC flow logs are enabled."
+  value       = module.vpc.flow_logs_enabled
+}

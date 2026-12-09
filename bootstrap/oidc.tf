@@ -68,6 +68,7 @@ resource "aws_iam_role_policy" "github_plan_state_access" {
     Statement = [
       {
         Effect = "Allow"
+        # Listing the bucket is required by S3 backend workspace/state discovery; object reads are limited to this bootstrap bucket.
         Action = ["s3:GetObject", "s3:ListBucket"]
         Resource = [
           aws_s3_bucket.terraform_state.arn,
