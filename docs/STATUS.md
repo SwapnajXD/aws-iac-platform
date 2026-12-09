@@ -16,7 +16,7 @@ Milestone 6 was pushed in three commits. Before this Milestone 7 documentation u
 - `fef4a0c feat(ansible): ship application and deployment logs`
 - `bb33141 feat(ops): add safe cleanup preview and cost guidance`
 
-The unprivileged PR workflow is configured for pushes to `main`, so runs are expected for the Milestone 6 push (`bb33141`) and the two Milestone 7 documentation pushes. Hosted results could not be verified in this session (`gh` is unavailable and GitHub Actions page/API access failed). Do not report hosted CI as passed without run records. When GitHub CLI access is available, retrieve evidence for each SHA with `gh run list --workflow pull-request.yml --commit SHA --json databaseId,status,conclusion,url` and confirm the run SHA matches.
+The unprivileged PR workflow is configured for pushes to `main`. User-provided hosted CI output shows Ansible lint/syntax failed because CI ran from the repository root without loading `ansible/ansible.cfg`; `base` could not be found for bootstrap/deploy playbooks. The workflow now sets `ANSIBLE_CONFIG` explicitly and a regression assertion covers it. Local syntax/lint checks with that config passed; the hosted rerun is pending. The supplied log did not include a run URL or commit SHA. When GitHub CLI access is available, retrieve each run with `gh run list --workflow pull-request.yml --commit SHA --json databaseId,status,conclusion,url` and confirm the run SHA matches.
 
 ## Milestone 7 — final integration and acceptance plan (planning only)
 
