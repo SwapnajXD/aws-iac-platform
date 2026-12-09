@@ -3,13 +3,14 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
-  azs = slice(data.aws_availability_zones.available.names, 0, 2)
-  subnet_specs = {
-    public_a  = { az = local.azs[0], cidr = var.public_subnet_cidrs[0], public = true }
-    public_b  = { az = local.azs[1], cidr = var.public_subnet_cidrs[1], public = true }
-    private_a = { az = local.azs[0], cidr = var.private_subnet_cidrs[0], public = false }
-    private_b = { az = local.azs[1], cidr = var.private_subnet_cidrs[1], public = false }
-  }
+  azs         = length(var.availability_zones) > 0 ? var.availability_zones : slice(data.aws_availability_zones.available.names, 0, min(2, length(data.aws_availability_zones.available.names)))
+  network_azs = slice(local.azs, 0, min(length(local.azs), length(var.public_subnet_cidrs), length(var.private_subnet_cidrs)))
+  az_keys     = [for index, _ in local.network_azs : index == 0 ? "a" : index == 1 ? "b" : tostring(index + 1)]
+  subnet_specs = merge({}, [for index, az in local.network_azs : {
+    "public_${local.az_keys[index]}"  = { az = az, cidr = var.public_subnet_cidrs[index], public = true }
+    "private_${local.az_keys[index]}" = { az = az, cidr = var.private_subnet_cidrs[index], public = false }
+  }]...)
+  nat_count = var.nat_strategy == "none" ? 0 : var.nat_strategy == "single" ? min(1, length(local.network_azs)) : length(local.network_azs)
 }
 
 resource "aws_vpc" "this" {
@@ -17,6 +18,25 @@ resource "aws_vpc" "this" {
   enable_dns_support   = true
   enable_dns_hostnames = true
   tags                 = merge(var.tags, { Name = "${var.name}-vpc" })
+
+  lifecycle {
+    precondition {
+      condition     = length(local.azs) >= 2
+      error_message = "The VPC requires at least two available or explicitly selected availability zones."
+    }
+    precondition {
+      condition     = length(var.public_subnet_cidrs) == length(local.azs) && length(var.private_subnet_cidrs) == length(local.azs)
+      error_message = "Provide exactly one public and one private subnet CIDR for each selected availability zone."
+    }
+    precondition {
+      condition = (
+        length(local.valid_subnet_cidrs) == length(concat(var.public_subnet_cidrs, var.private_subnet_cidrs)) &&
+        alltrue([for cidr in local.valid_subnet_cidrs : local.vpc_cidr_range.start <= local.cidr_ranges[cidr].start && local.vpc_cidr_range.start + local.vpc_cidr_range.size >= local.cidr_ranges[cidr].start + local.cidr_ranges[cidr].size]) &&
+        !local.has_subnet_overlap
+      )
+      error_message = "All subnet CIDRs must be valid, contained within vpc_cidr, and pairwise non-overlapping."
+    }
+  }
 }
 
 resource "aws_internet_gateway" "this" {
@@ -37,15 +57,15 @@ resource "aws_subnet" "this" {
 }
 
 resource "aws_eip" "nat" {
-  count  = var.single_nat_gateway ? 1 : 2
+  count  = local.nat_count
   domain = "vpc"
   tags   = merge(var.tags, { Name = "${var.name}-nat-eip-${count.index + 1}" })
 }
 
 resource "aws_nat_gateway" "this" {
-  count         = var.single_nat_gateway ? 1 : 2
+  count         = local.nat_count
   allocation_id = aws_eip.nat[count.index].id
-  subnet_id     = aws_subnet.this[count.index == 0 ? "public_a" : "public_b"].id
+  subnet_id     = aws_subnet.this["public_${local.az_keys[var.nat_strategy == "single" ? 0 : count.index]}"].id
   depends_on    = [aws_internet_gateway.this]
   tags          = merge(var.tags, { Name = "${var.name}-nat-${count.index + 1}" })
 }
@@ -66,11 +86,14 @@ resource "aws_route_table_association" "public" {
 }
 
 resource "aws_route_table" "private" {
-  count  = var.single_nat_gateway ? 1 : 2
+  count  = var.nat_strategy == "single" ? min(1, length(local.network_azs)) : length(local.network_azs)
   vpc_id = aws_vpc.this.id
-  route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.this[count.index].id
+  dynamic "route" {
+    for_each = var.nat_strategy == "none" ? [] : [1]
+    content {
+      cidr_block     = "0.0.0.0/0"
+      nat_gateway_id = aws_nat_gateway.this[var.nat_strategy == "single" ? 0 : count.index].id
+    }
   }
   tags = merge(var.tags, { Name = "${var.name}-private-rt-${count.index + 1}" })
 }
@@ -78,17 +101,19 @@ resource "aws_route_table" "private" {
 resource "aws_route_table_association" "private" {
   for_each       = { for key, spec in local.subnet_specs : key => spec if !spec.public }
   subnet_id      = aws_subnet.this[each.key].id
-  route_table_id = aws_route_table.private[var.single_nat_gateway ? 0 : (each.key == "private_a" ? 0 : 1)].id
+  route_table_id = aws_route_table.private[var.nat_strategy == "single" ? 0 : index(local.az_keys, trimprefix(each.key, "private_"))].id
 }
 
 resource "aws_cloudwatch_log_group" "flow_logs" {
+  count             = var.enable_flow_logs ? 1 : 0
   name              = "/aws/vpc/${var.name}/flow-logs"
   retention_in_days = var.flow_log_retention_days
   tags              = var.tags
 }
 
 resource "aws_iam_role" "flow_logs" {
-  name = "${var.name}-vpc-flow-logs"
+  count = var.enable_flow_logs ? 1 : 0
+  name  = "${var.name}-vpc-flow-logs"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -101,23 +126,45 @@ resource "aws_iam_role" "flow_logs" {
 }
 
 resource "aws_iam_role_policy" "flow_logs" {
-  name = "write-vpc-flow-logs"
-  role = aws_iam_role.flow_logs.id
+  count = var.enable_flow_logs ? 1 : 0
+  name  = "write-vpc-flow-logs"
+  role  = aws_iam_role.flow_logs[0].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
       Action   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogGroups", "logs:DescribeLogStreams"]
-      Resource = "${aws_cloudwatch_log_group.flow_logs.arn}:*"
+      Resource = "${aws_cloudwatch_log_group.flow_logs[0].arn}:*"
     }]
   })
 }
 
 resource "aws_flow_log" "this" {
+  count                = var.enable_flow_logs ? 1 : 0
   vpc_id               = aws_vpc.this.id
   traffic_type         = "ALL"
   log_destination_type = "cloud-watch-logs"
-  log_destination      = aws_cloudwatch_log_group.flow_logs.arn
-  iam_role_arn         = aws_iam_role.flow_logs.arn
+  log_destination      = aws_cloudwatch_log_group.flow_logs[0].arn
+  iam_role_arn         = aws_iam_role.flow_logs[0].arn
   tags                 = var.tags
+}
+
+moved {
+  from = aws_cloudwatch_log_group.flow_logs
+  to   = aws_cloudwatch_log_group.flow_logs[0]
+}
+
+moved {
+  from = aws_iam_role.flow_logs
+  to   = aws_iam_role.flow_logs[0]
+}
+
+moved {
+  from = aws_iam_role_policy.flow_logs
+  to   = aws_iam_role_policy.flow_logs[0]
+}
+
+moved {
+  from = aws_flow_log.this
+  to   = aws_flow_log.this[0]
 }

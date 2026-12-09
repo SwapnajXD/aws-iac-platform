@@ -27,6 +27,32 @@ variable "app_port" {
   }
 }
 
+variable "allowed_client_cidrs" {
+  description = "IPv4 CIDRs allowed to connect to the public ALB. Defaults to public internet access for the demo; restrict for private deployments."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+  validation {
+    condition     = length(var.allowed_client_cidrs) > 0 && alltrue([for cidr in var.allowed_client_cidrs : can(cidrnetmask(cidr))])
+    error_message = "allowed_client_cidrs must contain one or more valid IPv4 CIDRs."
+  }
+}
+
+variable "enable_https" {
+  description = "Allow inbound HTTPS only when the ALB has an HTTPS listener and configured certificate."
+  type        = bool
+  default     = false
+}
+
+variable "app_egress_cidrs" {
+  description = "IPv4 CIDRs for application instance egress. The default preserves existing all-destination egress through the selected private route strategy."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+  validation {
+    condition     = length(var.app_egress_cidrs) > 0 && alltrue([for cidr in var.app_egress_cidrs : can(cidrnetmask(cidr))])
+    error_message = "app_egress_cidrs must contain one or more valid IPv4 CIDRs."
+  }
+}
+
 variable "tags" {
   description = "Required project, environment, and management tags, plus optional TTL for dev."
   type        = map(string)

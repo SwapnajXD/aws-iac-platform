@@ -2,19 +2,18 @@ resource "aws_security_group" "alb" {
   name        = "${var.name}-alb"
   description = "Public HTTP and HTTPS ingress to the application load balancer."
   vpc_id      = var.vpc_id
-  ingress {
-    description = "HTTP from the internet"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-  ingress {
-    description = "HTTPS from the internet"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+  dynamic "ingress" {
+    for_each = concat(
+      [{ port = 80, description = "HTTP from approved clients" }],
+      var.enable_https ? [{ port = 443, description = "HTTPS from approved clients" }] : []
+    )
+    content {
+      description = ingress.value.description
+      from_port   = ingress.value.port
+      to_port     = ingress.value.port
+      protocol    = "tcp"
+      cidr_blocks = var.allowed_client_cidrs
+    }
   }
   egress {
     description = "Forward traffic to targets"
@@ -42,7 +41,7 @@ resource "aws_security_group" "app" {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"] # Required for private instances to reach external services through NAT.
+    cidr_blocks = var.app_egress_cidrs # Wide default preserves registry, package, and application dependency access through NAT.
   }
   tags = merge(var.tags, { Name = "${var.name}-app-sg" })
 }
