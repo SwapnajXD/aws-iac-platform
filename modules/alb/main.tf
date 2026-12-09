@@ -99,10 +99,10 @@ resource "aws_lb_target_group" "blue" {
     path                = var.health_check_path
     protocol            = "HTTP"
     matcher             = "200-399"
-    healthy_threshold   = 2
-    unhealthy_threshold = 3
-    interval            = 30
-    timeout             = 5
+    healthy_threshold   = var.healthy_threshold
+    unhealthy_threshold = var.unhealthy_threshold
+    interval            = var.health_check_interval
+    timeout             = var.health_check_timeout
   }
   tags = merge(var.tags, { Name = "${var.name}-blue" })
 }
@@ -118,10 +118,10 @@ resource "aws_lb_target_group" "green" {
     path                = var.health_check_path
     protocol            = "HTTP"
     matcher             = "200-399"
-    healthy_threshold   = 2
-    unhealthy_threshold = 3
-    interval            = 30
-    timeout             = 5
+    healthy_threshold   = var.healthy_threshold
+    unhealthy_threshold = var.unhealthy_threshold
+    interval            = var.health_check_interval
+    timeout             = var.health_check_timeout
   }
   tags = merge(var.tags, { Name = "${var.name}-green" })
 }

@@ -1,0 +1,106 @@
+mock_provider "aws" {
+  mock_data "aws_ssm_parameter" {
+    defaults = {
+      value = "ami-mocked-from-ssm"
+    }
+  }
+}
+
+run "explicit_ami_and_instance_hardening" {
+  command = plan
+
+  variables {
+    name                  = "compute-test"
+    project_name          = "aws-iac-platform"
+    environment           = "test"
+    aws_region            = "ap-south-1"
+    ami_id                = "ami-0123456789abcdef0"
+    instance_profile_name = "mock-instance-profile"
+    security_group_id     = "sg-mock"
+    private_subnet_ids    = ["subnet-a", "subnet-b"]
+    blue_target_group_arn = "mock-blue-target-group"
+    min_size              = 1
+    desired_capacity      = 1
+    max_size              = 2
+    tags = {
+      Project     = "aws-iac-platform"
+      Environment = "test"
+      ManagedBy   = "terraform"
+    }
+  }
+
+  assert {
+    condition     = aws_launch_template.this.image_id == "ami-0123456789abcdef0"
+    error_message = "The explicit AMI override must be used."
+  }
+
+  assert {
+    condition     = aws_launch_template.this.metadata_options[0].http_tokens == "required"
+    error_message = "The launch template must require IMDSv2."
+  }
+
+  assert {
+    condition     = tobool(aws_launch_template.this.network_interfaces[0].associate_public_ip_address) == false
+    error_message = "Instances must not receive public IP addresses."
+  }
+
+  assert {
+    condition     = tobool(aws_launch_template.this.block_device_mappings[0].ebs[0].encrypted) == true
+    error_message = "The root EBS volume must be encrypted."
+  }
+}
+
+run "uses_ssm_ami_when_override_empty" {
+  command = plan
+
+  variables {
+    name                  = "compute-test"
+    project_name          = "aws-iac-platform"
+    environment           = "test"
+    aws_region            = "ap-south-1"
+    ami_id                = ""
+    instance_profile_name = "mock-instance-profile"
+    security_group_id     = "sg-mock"
+    private_subnet_ids    = ["subnet-a", "subnet-b"]
+    blue_target_group_arn = "mock-blue-target-group"
+    min_size              = 1
+    desired_capacity      = 1
+    max_size              = 2
+    tags = {
+      Project     = "aws-iac-platform"
+      Environment = "test"
+      ManagedBy   = "terraform"
+    }
+  }
+
+  assert {
+    condition     = aws_launch_template.this.image_id == "ami-mocked-from-ssm"
+    error_message = "An empty AMI override must use the SSM parameter value."
+  }
+}
+
+run "rejects_invalid_asg_capacity_relationship" {
+  command = plan
+
+  variables {
+    name                  = "compute-test"
+    project_name          = "aws-iac-platform"
+    environment           = "test"
+    aws_region            = "ap-south-1"
+    ami_id                = "ami-0123456789abcdef0"
+    instance_profile_name = "mock-instance-profile"
+    security_group_id     = "sg-mock"
+    private_subnet_ids    = ["subnet-a", "subnet-b"]
+    blue_target_group_arn = "mock-blue-target-group"
+    min_size              = 2
+    desired_capacity      = 1
+    max_size              = 3
+    tags = {
+      Project     = "aws-iac-platform"
+      Environment = "test"
+      ManagedBy   = "terraform"
+    }
+  }
+
+  expect_failures = [var.max_size]
+}

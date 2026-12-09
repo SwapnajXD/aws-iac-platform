@@ -48,10 +48,20 @@ resource "aws_launch_template" "this" {
     }
   }
   user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
-    app_image      = var.app_image
-    app_port       = var.app_port
-    container_port = var.container_port
-    floci_mode     = var.floci_mode
+    app_image             = var.app_image
+    release_source_commit = var.release_source_commit
+    app_port              = var.app_port
+    container_port        = var.container_port
+    floci_mode            = var.floci_mode
+    ecr_registry          = var.ecr_registry
+    aws_region            = var.aws_region
+    environment           = var.environment
+    artifact_bucket       = var.ansible_artifact_bucket
+    artifact_key          = var.ansible_artifact_key
+    artifact_sha256       = var.ansible_artifact_sha256
+    secret_parameter_name = var.secret_parameter_name
+    app_health_path       = var.app_health_path
+    metric_namespace      = var.metric_namespace
   }))
   tag_specifications {
     resource_type = "instance"
@@ -76,12 +86,13 @@ resource "aws_autoscaling_group" "this" {
   force_delete              = false
   launch_template {
     id      = aws_launch_template.this.id
-    version = "$Latest"
+    version = aws_launch_template.this.latest_version
   }
   instance_refresh {
     strategy = "Rolling"
     preferences {
       min_healthy_percentage = var.min_healthy_percentage
+      instance_warmup        = var.health_check_grace_period
     }
   }
   dynamic "tag" {

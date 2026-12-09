@@ -66,9 +66,24 @@ resource "aws_iam_role_policy" "observability" {
           Resource = var.ecr_repository_arn
         }
       ]
+      , var.ansible_artifact_bucket_arn == "" ? [] : [
+        {
+          Effect   = "Allow"
+          Action   = ["s3:GetObject"]
+          Resource = "${var.ansible_artifact_bucket_arn}/${var.ansible_artifact_prefix}/*"
+        }
+      ]
+      , var.secret_arn == "" ? [] : [
+        {
+          Effect   = "Allow"
+          Action   = ["secretsmanager:GetSecretValue"]
+          Resource = var.secret_arn
+        }
+      ]
     )
   })
 }
+
 
 resource "aws_iam_instance_profile" "instance" {
   name = "${var.name}-instance"

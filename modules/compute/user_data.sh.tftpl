@@ -1,8 +1,10 @@
 #!/bin/bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'status=$?; logger -t ansible-bootstrap "bootstrap failed with exit code $${status}"; if command -v aws >/dev/null 2>&1; then aws cloudwatch put-metric-data --region "${aws_region}" --namespace "${metric_namespace}" --metric-name BootstrapFailure --value 1 --dimensions "Environment=${environment}" || true; fi; exit "$${status}"' ERR
+exec > >(tee -a /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
 
 if [ "${floci_mode}" = "true" ]; then
-  # Floci runs EC2 as a container, so a nested Docker daemon is not available.
+  # Floci EC2 is container-backed; this local path does not model SSM or Docker.
   dnf install -y nginx
   cat > /etc/nginx/conf.d/floci-app.conf <<'NGINX'
 server {
@@ -15,10 +17,19 @@ server {
 }
 NGINX
   nginx -t
-  nginx
-else
-  dnf install -y docker
-  systemctl enable --now docker
-  docker pull "${app_image}"
-  docker run --detach --restart unless-stopped --name app --publish "${app_port}:${container_port}" "${app_image}"
+  systemctl enable --now nginx
+  exit 0
 fi
+
+dnf install -y awscli-2 ansible-core
+aws s3 cp "s3://${artifact_bucket}/${artifact_key}" /opt/bootstrap-artifact.tar.gz
+printf '%s  %s\n' "${artifact_sha256}" /opt/bootstrap-artifact.tar.gz | sha256sum --check --status
+install -d -m 0750 /opt/aws-iac-platform
+tar -xzf /opt/bootstrap-artifact.tar.gz -C /opt/aws-iac-platform
+cd /opt/aws-iac-platform
+export ANSIBLE_COLLECTIONS_PATHS=/opt/aws-iac-platform/.collections
+ansible-playbook playbooks/bootstrap.yml -i 'localhost,' -c local \
+  -e "app_image=${app_image}" -e "release_source_commit=${release_source_commit}" -e "app_port=${app_port}" -e "container_port=${container_port}" \
+  -e "ecr_registry=${ecr_registry}" -e "aws_region=${aws_region}" -e "environment=${environment}" \
+  -e "secret_parameter_name=${secret_parameter_name}" -e "app_health_path=${app_health_path}" \
+  -e "bootstrap_mode=aws"

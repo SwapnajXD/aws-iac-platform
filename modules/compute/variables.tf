@@ -13,6 +13,55 @@ variable "environment" {
   type        = string
 }
 
+variable "aws_region" {
+  description = "AWS region used for ECR authentication in real AWS mode."
+  type        = string
+}
+
+variable "ansible_artifact_bucket" {
+  description = "Pre-created private S3 bucket containing the immutable Ansible release artifact; required in AWS mode."
+  type        = string
+  default     = ""
+}
+
+variable "ansible_artifact_key" {
+  description = "Versioned object key for the Ansible bootstrap artifact."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ansible_artifact_key == "" || can(regex("^releases/ansible/v[0-9]+([.-][A-Za-z0-9]+)*/ansible\\.tar\\.gz$", var.ansible_artifact_key))
+    error_message = "ansible_artifact_key must be empty or a versioned key releases/ansible/vN/ansible.tar.gz."
+  }
+}
+
+variable "ansible_artifact_sha256" {
+  description = "Expected SHA-256 checksum of the Ansible artifact, used to verify it before execution."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ansible_artifact_sha256 == "" || can(regex("^[a-fA-F0-9]{64}$", var.ansible_artifact_sha256))
+    error_message = "AWS mode requires ansible_artifact_sha256 to be a 64-character hexadecimal digest."
+  }
+}
+
+variable "secret_parameter_name" {
+  description = "Optional Secrets Manager or SSM parameter identifier fetched at runtime by Ansible; never a secret value."
+  type        = string
+  default     = ""
+}
+
+variable "app_health_path" {
+  description = "HTTP path used by the Ansible application role for local readiness verification."
+  type        = string
+  default     = "/"
+}
+
+variable "metric_namespace" {
+  description = "CloudWatch namespace used for bootstrap failure metrics."
+  type        = string
+  default     = "AwsIacPlatform"
+}
+
 variable "instance_type" {
   description = "EC2 instance type used by the Auto Scaling Group."
   type        = string
@@ -78,7 +127,7 @@ variable "max_size" {
   type        = number
   default     = 2
   validation {
-    condition     = var.max_size >= 1 && var.max_size >= var.desired_capacity && var.desired_capacity >= var.min_size
+    condition     = var.min_size >= 0 && floor(var.min_size) == var.min_size && var.desired_capacity >= var.min_size && floor(var.desired_capacity) == var.desired_capacity && var.max_size >= 1 && floor(var.max_size) == var.max_size && var.max_size >= var.desired_capacity
     error_message = "max_size must be at least one and satisfy min_size <= desired_capacity <= max_size."
   }
 }
@@ -124,8 +173,18 @@ variable "app_image" {
   type        = string
   default     = "nginx:1.27.5-alpine"
   validation {
-    condition     = can(regex("^[^@]+:[^/:@]+$", trimspace(var.app_image))) && !endswith(lower(trimspace(var.app_image)), ":latest")
-    error_message = "app_image must include an explicit non-latest tag."
+    condition     = (can(regex("^[^@]+:[^/:@]+$", trimspace(var.app_image))) && !endswith(lower(trimspace(var.app_image)), ":latest")) || (can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/.+@sha256:[a-f0-9]{64}$", trimspace(var.app_image))) && var.ecr_registry != "" && startswith(var.app_image, "${var.ecr_registry}/"))
+    error_message = "app_image must include an explicit non-latest tag or immutable ECR sha256 digest."
+  }
+}
+
+variable "ecr_registry" {
+  description = "Optional private ECR registry hostname. Empty preserves unauthenticated public registry pulls."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.ecr_registry == "" || can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com$", var.ecr_registry))
+    error_message = "ecr_registry must be empty or an ECR registry hostname."
   }
 }
 
@@ -161,5 +220,15 @@ variable "tags" {
   validation {
     condition     = alltrue([for key in ["Project", "Environment", "ManagedBy"] : contains(keys(var.tags), key)]) && var.tags["ManagedBy"] == "terraform"
     error_message = "tags must include Project, Environment, and ManagedBy = terraform."
+  }
+}
+
+variable "release_source_commit" {
+  description = "Application source commit associated with the immutable release manifest."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.release_source_commit == "" || can(regex("^[0-9a-f]{40}$", var.release_source_commit))
+    error_message = "release_source_commit must be empty or a 40-character lowercase commit SHA."
   }
 }

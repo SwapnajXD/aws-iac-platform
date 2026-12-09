@@ -34,6 +34,28 @@ variable "ecr_repository_arn" {
   }
 }
 
+variable "ansible_artifact_bucket_arn" {
+  description = "ARN of the separately managed private bootstrap artifact bucket."
+  type        = string
+  default     = ""
+}
+
+variable "ansible_artifact_prefix" {
+  description = "Object prefix from which instances may download versioned bootstrap artifacts."
+  type        = string
+  default     = "releases"
+}
+
+variable "secret_arn" {
+  description = "Optional runtime Secrets Manager secret ARN granted to the instance role."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.secret_arn == "" || can(regex("^arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+$", var.secret_arn))
+    error_message = "secret_arn must be empty or a Secrets Manager secret ARN."
+  }
+}
+
 variable "tags" {
   description = "Tags to apply to IAM and log group resources."
   type        = map(string)

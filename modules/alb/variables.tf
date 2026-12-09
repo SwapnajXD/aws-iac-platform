@@ -51,6 +51,46 @@ variable "health_check_path" {
   }
 }
 
+variable "healthy_threshold" {
+  description = "Consecutive successful health checks required to mark a target healthy."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.healthy_threshold >= 2 && var.healthy_threshold <= 10 && floor(var.healthy_threshold) == var.healthy_threshold
+    error_message = "healthy_threshold must be an integer from 2 through 10."
+  }
+}
+
+variable "unhealthy_threshold" {
+  description = "Consecutive failed health checks required to mark a target unhealthy."
+  type        = number
+  default     = 3
+  validation {
+    condition     = var.unhealthy_threshold >= 2 && var.unhealthy_threshold <= 10 && floor(var.unhealthy_threshold) == var.unhealthy_threshold
+    error_message = "unhealthy_threshold must be an integer from 2 through 10."
+  }
+}
+
+variable "health_check_interval" {
+  description = "Seconds between ALB target health checks."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.health_check_interval >= 5 && var.health_check_interval <= 300 && floor(var.health_check_interval) == var.health_check_interval
+    error_message = "health_check_interval must be an integer from 5 through 300 seconds."
+  }
+}
+
+variable "health_check_timeout" {
+  description = "Seconds to wait for a target health check response."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.health_check_timeout >= 2 && var.health_check_timeout <= 120 && floor(var.health_check_timeout) == var.health_check_timeout && var.health_check_timeout < var.health_check_interval
+    error_message = "health_check_timeout must be an integer from 2 through 120 seconds and less than the interval."
+  }
+}
+
 variable "certificate_arn" {
   description = "Optional ACM certificate ARN; when set, HTTP redirects to HTTPS."
   type        = string
