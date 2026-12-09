@@ -1,12 +1,12 @@
 # Project status
 
-Audit and implementation date: 2026-12-09
+Audit and implementation date: 2026-12-10
 Source of truth: `PROJECT_SPEC.md` and `AGENTS.md`.
-Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 monitoring/cost/operations is audit only. Real AWS runtime verification remains outstanding. No Terraform apply/destroy, live AWS provisioning, or state migration was performed.
+Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 local implementation and focused validation are complete; real AWS runtime acceptance remains outstanding. No Terraform apply/destroy, live AWS provisioning, workflow dispatch, notification, artifact publication, or state migration was performed.
 
 ## Current milestone
 
-**Milestone 6 — Monitoring, cost and operational safeguards audit.** Milestone 5 local workflow implementation and focused validation are accepted complete. Milestone 6 implementation has not started.
+**Milestone 6 — Monitoring, cost and operational safeguards.** Local implementation and focused validation are complete. Real AWS operational acceptance remains open; Milestone 7 has not started.
 
 ## Milestone 4 — Ansible and application deployment
 
@@ -54,44 +54,46 @@ Scope: Milestones 1–5 local implementation and focused validation are accepted
 - [ ] Confirm the application exposes a stable revision endpoint before adding commit-aware ALB response verification. Current workflow verifies local readiness and successful ALB HTTP response.
 - [ ] Run authorized runtime verification for OIDC identity, protected plan/apply gating, exact-plan handling, SSM deployment, artifact/bootstrap and ASG replacement behavior in real AWS. Real AWS acceptance remains outstanding.
 
-## Milestone 6 — Monitoring, cost and operational safeguards audit
+## Milestone 6 — Monitoring, cost and operational safeguards
 
-### Existing capabilities
+### Local implementation evidence
 
-- `modules/iam/main.tf` creates `/aws/ec2/<project>/<environment>/app` with 30-day default retention and scoped CloudWatch Logs/metric permissions. No Docker log driver, CloudWatch Agent, or Ansible log forwarding currently sends application logs to that group. Docker uses its default local logging behavior.
-- AWS user data redirects output to `/var/log/user-data.log` and syslog, and attempts a `BootstrapFailure` metric on failure. The instance role can publish only in the configured `AwsIacPlatform` namespace. No agent ships the file or host logs to CloudWatch; the metric attempt itself has not been verified in AWS.
-- VPC Flow Logs are configurable, enabled in the environment examples, and delivered to CloudWatch Logs with 30-day default retention and a separate narrowly scoped delivery role.
-- The ALB writes access logs to an encrypted, public-blocked S3 bucket with a 90-day default expiry. Dev and staging set `force_destroy_logs = true` and disable ALB deletion protection; prod sets `force_destroy_logs = false` and enables deletion protection. This affects future cleanup risk, not current runtime monitoring.
-- EC2 basic CPU/status metrics are available from AWS, detailed monitoring is an input defaulting to false. The ASG has configurable min/desired/max, ELB health checks, grace period and rolling refresh. There are no ASG capacity or instance status alarms.
-- No CloudWatch Agent configuration, CloudWatch alarms, dashboard, SNS topic/subscription integration, or AWS Budgets resource exists. Alarm thresholds and application log retention are not environment inputs. VPC retention is configurable but currently set to 30 days in the examples; ALB S3 log expiration defaults to 90 days.
-- Project and environment tags are present throughout the Terraform modules; dev additionally tags resources with TTL. AWS cost allocation tag activation and per-environment budget alerts are not configured. No cleanup workflow exists. `docs/ci-cd.md` describes manual cleanup, but there is no explicit approval-gated disposable-dev cleanup process.
-- Existing IAM uses namespace-conditioned `cloudwatch:PutMetricData` with `Resource = "*"` because the API does not support resource scoping. The app log policy scopes `PutLogEvents` to the app log group, but `CreateLogStream` currently uses the group ARN rather than a stream ARN and should be checked during implementation. Do not attach broad managed CloudWatch policies; scope agent writes to named log groups and the project metric namespace.
+- Added `modules/monitoring`, instantiated only when `target = "aws"`. CloudWatch alarms, dashboard, SNS, and Budgets are opt-in and default off. Floci does not create these AWS-only resources.
+- Extended the existing IAM module with Terraform-managed app, bootstrap, and deployment log groups. Retention defaults are dev 7 days, staging 14, prod 30; VPC Flow Logs use the same environment defaults. ALB access logs retain the existing encrypted S3 bucket and 90-day lifecycle.
+- Applying shorter dev/staging retention updates existing log groups in place; older CloudWatch events beyond the new window may expire. Preserve required incident/audit history before a future approved apply.
+- Added an idempotent base-role CloudWatch Agent configuration. Optional logging ships user-data output and sanitized deployment events; Docker `awslogs` handles application stdout/stderr. Optional metrics publish only memory and root filesystem usage at 60-second intervals, with `InstanceId` as the sole dimension. Application secrets remain excluded by Ansible `no_log`; app code must not emit secret values to logs.
+- Scoped instance log-write permissions to Terraform-owned groups and stream ARNs. `CreateLogGroup` and retention changes are not granted. The existing namespace-conditioned `PutMetricData` remains for bootstrap failures and optional Agent metrics.
+- Enabled Auto Scaling group metrics needed by capacity alarms. Configurable alarms cover EC2 CPU/status checks, in-service capacity below desired, unhealthy blue targets, p95 latency, ALB-generated 5xx, and target-generated 5xx. The optional dashboard includes compute, capacity, target health/latency, 5xx, and Agent memory/disk metrics.
+- Added optional SNS email notification subscriptions and monthly AWS Budgets with configurable amounts, thresholds, and recipients. Budgets filter by the `Environment` cost allocation tag and do not cap spending. `Project` and `Environment` tag activation is documented as an AWS Billing console prerequisite.
+- Added `scripts/dev-cleanup-preview.py`: read-only tagged dev inventory, expected-account check, endpoint override rejection, S3/native-lock backend check, and comparison against Terraform state IDs/ARNs. It performs no plan, notification, or mutation; cleanup stays manual, explicitly approved, and Terraform-aware.
+- Documented operational signals, retention, permissions, Floci/AWS boundaries, no-NAT requirements, cost drivers, tag activation, and cleanup safeguards in `docs/operations.md`, with cross-links from Ansible, networking, and CI/CD docs.
 
-### Relative cost drivers (not a price quote)
+### Validation evidence
 
-- **Highest recurring network baseline:** NAT gateways and data processing. Dev/staging examples use one NAT each; prod uses one per selected AZ. `none` avoids NAT charge but needs private endpoints/mirrors for package, ECR, SSM and app dependencies.
-- **Load balancing:** one public ALB per environment incurs hourly and capacity-unit charges. ALB access-log S3 storage/requests add a smaller usage-dependent cost; retention defaults to 90 days.
-- **Compute/storage:** EC2 hours are driven by desired capacity (dev/staging examples 1, prod 2), instance type, and uptime. Each instance has an encrypted 8 GiB gp3 root volume by default; snapshots, larger volumes, and optional detailed monitoring add costs.
-- **Logging/metrics:** Flow-log and application log ingestion/retention scale with traffic and verbosity. CloudWatch Agent memory/disk metrics add custom metric charges. Avoid duplicate app log ingestion through both Docker `awslogs` and an Agent tail.
-- **Artifacts/notifications:** ALB logs, immutable Ansible releases, SSM transfer objects, plan artifacts, and ECR images consume storage/requests; KMS requests and SNS notifications are additional smaller usage drivers. Apply short plan/transfer retention while retaining release artifacts for the approved rollback window.
-- Exact regional cost requires instance uptime/type, AZ count, NAT/data volume, ALB traffic/LCUs, log volume/retention, and storage lifecycle. Review an up-to-date estimate before any billable apply; this audit does not assert prices or savings.
+- `terraform fmt -check -recursive` and `git diff --check` passed. The `.tfvars.example` files were separately formatted because Terraform's recursive formatter ignores that suffix.
+- Backend-free init and validation passed for dev, staging, and prod using isolated `/tmp/tfdata-m6-*` directories, readonly root lockfiles, the existing cached `hashicorp/aws` v5.100.0 provider, and no backend or AWS credentials.
+- Mocked Terraform tests passed: monitoring 4/4 (flags, recipient requirements, threshold validation), IAM observability policy 2/2 (stream/resource scope, namespace condition, no log permissions when disabled), and compute 3/3 (existing capacity/hardening coverage plus ASG group-metric configuration validation via the module test run).
+- Ansible syntax checks passed for bootstrap, deploy, and verify playbooks. `ansible-lint` passed with zero violations; `yamllint` passed for workflows and Ansible YAML. Seven Ansible configuration checks and three cleanup-preview helper tests passed. The Agent Jinja template rendered to valid JSON for enabled and disabled options. Workflow shell/config assertions passed.
+- Provider schema startup required elevated execution because the sandbox could not start the cached plugin; successful init/validate and tests used the same cached provider in isolated local data/test directories. No registry troubleshooting or live AWS API calls were performed.
+- No plan, apply, destroy, state migration, live alarm/topic/budget creation, notification, workflow dispatch, remote playbook, artifact publication, or resource provisioning was performed. Existing state, backend configuration, and tracked provider lockfiles were preserved.
 
-### Floci versus AWS evidence
+### Cost implications
 
-- The operator reports the current Floci dev blue target is healthy and Hermes HTTP/API are operational. That verifies the existing emulator application path only.
-- Terraform models CloudWatch log groups, flow logs, IAM, and ALB access-log resources, but no Floci runtime evidence verifies log delivery, metric publication, alarm evaluation, SNS notifications, dashboard behavior, or billing semantics.
-- CloudWatch Agent host metrics/log shipping, AWS Budgets, real S3 lifecycle/KMS costs, SNS delivery, EC2/ASG/ALB alarm evaluation, and actual AWS billing are real AWS acceptance items. Floci schema/API acceptance must not be reported as operational monitoring verification.
+- Main fixed/usage drivers remain NAT gateway hours and processed bytes, public IPv4 hours for internet-facing ALBs and NAT EIPs, ALB hours/LCUs, EC2 uptime/capacity, and gp3 EBS/snapshots.
+- Optional CloudWatch log ingestion/retention, custom memory/disk metrics, detailed monitoring, alarms, dashboards, SNS, Budgets, KMS requests, and S3/plan/artifact/SSM storage add usage-dependent charges. 7/14/30-day log retention limits log storage; ALB S3 logs remain 90 days.
+- Exact prices depend on region, runtime, request/traffic volume, metric/alarm count, log volume, and retention. `docs/operations.md` links to current AWS pricing pages; no price estimate was generated.
 
-### Minimal implementation plan
+### Outstanding runtime acceptance
 
-1. Add a small reusable native CloudWatch observability module for environment-tagged alarms and one dashboard. Start with EC2 CPU/status check, ASG in-service below desired, ALB unhealthy hosts, target/ALB 5xx, and target response-time thresholds. Make thresholds and log retention environment inputs; keep low-cost defaults and allow notification ARN to be unset.
-2. Add an idempotent Ansible CloudWatch Agent role for memory/disk metrics and host/bootstrap logs. Record a sanitized deployment event (release commit, workflow run ID, result) on the host for Agent shipping; keep detailed Ansible stdout in protected GitHub workflow logs. Use the native Docker `awslogs` driver or Agent for app logs, not both. Validate agent connectivity under no-NAT configurations.
-3. Scope instance IAM to the named app/bootstrap/deployment log groups and the project metric namespace. Correct the `CreateLogStream` resource scope, avoid `CreateLogGroup` when Terraform owns groups, and do not grant alarm/SNS administration to EC2 roles.
-4. Add optional SNS email notification integration with explicit subscription confirmation. Add per-environment AWS Budget alerts and document cost allocation tag activation; neither budget alerts nor alarms are hard spending caps.
-5. Add an explicit `workflow_dispatch` cleanup path only for disposable dev resources: dry-run first, TTL/tag allowlist, cost review, protected environment reviewer, exact reviewed cleanup plan, and post-cleanup inventory. Never auto-clean staging/prod, shared state, release artifacts, or arbitrary account resources.
-6. Run focused mocked config checks, then separately authorized real AWS verification for agent delivery, alarm transitions, SNS confirmation, dashboard data, budget notifications, and cleanup safeguards. Keep Floci status clearly labeled as emulated/API-only.
+- [ ] Verify CloudWatch Agent package availability, endpoint reachability, IAM, app/bootstrap/deployment log delivery, memory/disk metrics, and retention in real AWS. Confirm no-NAT environments have the required package source and CloudWatch connectivity.
+- [ ] Verify AWS CPU/status and ASG capacity metrics, ALB unhealthy/latency/5xx metric dimensions, alarm evaluation and state transitions, and dashboard data for each enabled environment.
+- [ ] Confirm SNS recipients and delivery; verify monthly Budget tag filtering, email thresholds, and activated `Environment` cost allocation tag. Budget alerts are not spending controls.
+- [ ] Run the cleanup preview against the approved AWS account/backend, verify tag inventory coverage and Terraform ownership matches, and keep any actual cleanup separately approved and performed through Terraform.
+- [ ] Review actual regional cost estimates before enabling paid monitoring options or changing capacity/networking.
+- [ ] Preserve Milestone 5 gates: real AWS OIDC roles, GitHub protected environments, saved-plan security, artifact publication, S3 bucket/KMS policies, and `demo-web-app` image release integration remain unverified.
+- [ ] Preserve earlier real AWS state/IAM/backend, SSM, AMI/ECR, ALB, instance refresh, and application runtime acceptance requirements.
 
-No Milestone 6 implementation, provisioning, workflow trigger, apply, destroy, or cost estimate execution was performed. Milestone 5 real AWS OIDC, protected environments, saved-plan security, artifact/bucket/KMS policy verification, and `demo-web-app` image release integration remain outstanding.
+Floci checks remain limited to local provider/API configuration and the existing Nginx app path. Successful Floci behavior does not verify CloudWatch Agent delivery, alarms, dashboard, SNS, budgets, cost allocation, AWS billing, or cleanup inventory. Milestone 7 has not started.
 
 ## Milestone 1 — local implementation and validation
 
@@ -212,7 +214,7 @@ The Milestone 1 implementation and user-reported workstation validation remain c
 
 ## Next action
 
-Milestone 6 audit is complete; its implementation has not started. Preserve Milestone 5 real AWS acceptance gates. Present the minimal Milestone 6 implementation plan for approval before coding.
+Milestone 6 local implementation and focused validation are complete. Complete the listed runtime acceptance only with explicit AWS authorization; preserve all Milestone 5 gates. Milestone 7 has not started.
 
 ## Validation evidence
 

@@ -37,7 +37,7 @@ The ALB is the only public application entry point. Its security group accepts t
 - `single`: one NAT and EIP serve all private AZs. It lowers fixed NAT cost but creates a single-AZ egress dependency and can incur cross-AZ data charges.
 - `per_az`: a NAT and EIP in each AZ serve that AZ's private subnet. This improves egress availability and avoids cross-AZ NAT paths at higher hourly and data processing cost.
 
-NAT gateways, EIPs, ALB, and flow-log ingestion/storage can incur AWS charges. Dev and staging default to single NAT; prod defaults to per-AZ NAT. Flow logs can be disabled with `enable_flow_logs = false`; disabling them removes log delivery and must not be treated as equivalent observability. Confirm current regional prices and obtain budget approval before any deployment.
+NAT gateways, public IPv4 addresses on ALB/NAT resources, ALB hourly/LCU usage, EC2 uptime, encrypted gp3 volumes/snapshots, flow-log ingestion/storage, CloudWatch application logging/custom metrics/alarms, KMS requests, and artifact storage can incur AWS charges. Dev and staging default to single NAT; prod defaults to per-AZ NAT. Flow logs can be disabled with `enable_flow_logs = false`; disabling them removes log delivery and must not be treated as equivalent observability. CloudWatch Agent logs, host metrics, detailed EC2 monitoring, alarms, dashboard, SNS, and Budgets are explicit opt-ins. See [operations and cost controls](operations.md) for environment retention, budget/tag activation, and cleanup preview. Confirm current regional prices and obtain budget approval before any deployment.
 
 ## Compatibility and migration risks
 
