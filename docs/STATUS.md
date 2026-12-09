@@ -2,11 +2,55 @@
 
 Audit and implementation date: 2026-12-10
 Source of truth: `PROJECT_SPEC.md` and `AGENTS.md`.
-Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 local implementation and focused validation are complete; real AWS runtime acceptance remains outstanding. No Terraform apply/destroy, live AWS provisioning, workflow dispatch, notification, artifact publication, or state migration was performed.
+Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 local implementation and focused validation are complete; Milestone 7 is acceptance planning only. Real AWS runtime acceptance remains outstanding. No Terraform apply/destroy, live AWS provisioning, workflow dispatch, notification, artifact publication, or state migration was performed.
 
 ## Current milestone
 
-**Milestone 6 — Monitoring, cost and operational safeguards.** Local implementation and focused validation are complete. Real AWS operational acceptance remains open; Milestone 7 has not started.
+**Milestone 7 — Final integration and acceptance planning.** Planning only; no deployment or runtime checks were executed. Milestone 6 local implementation and focused validation were accepted complete.
+
+### Milestone 6 completion record
+
+Milestone 6 was pushed in three commits. Before this Milestone 7 documentation update, the worktree was clean at `bb33141`:
+
+- `5c77f0c feat(monitoring): add optional AWS alarms and budgets`
+- `fef4a0c feat(ansible): ship application and deployment logs`
+- `bb33141 feat(ops): add safe cleanup preview and cost guidance`
+
+The unprivileged PR workflow is configured for pushes to `main`, so a run is expected for the latest push. Its hosted result could not be verified in this session (`gh` is unavailable and GitHub Actions page/API access failed). Do not report hosted CI as passed without a run record.
+
+## Milestone 7 — final integration and acceptance plan (planning only)
+
+No plan, apply, destroy, workflow dispatch, artifact publication, remote playbook, or infrastructure change was performed for this milestone. Execute later stages in order, with separate operator approval before each live or billable action.
+
+### Acceptance matrix
+
+| Acceptance category | Current status and evidence | Remaining acceptance evidence |
+|---|---|---|
+| Implemented and locally validated | M1–M6 local work accepted. Evidence and focused checks are recorded above; M6 Terraform roots/tests, Ansible syntax/lint, workflow/config checks and cleanup-preview tests passed. | No repeat of completed local checks unless relevant code changes. |
+| Verified against existing Floci infrastructure | Operator reports API `:4566`, HTTP `:8081`, S3 bucket listing, active dev ALB/target groups, and replacement `i-2b083bd8132523922` healthy on blue target port 8080. Existing emulator ASG still uses `$Latest` and optional IMDS tokens. | These observations describe existing emulator resources, not the newer unapplied Terraform settings. Preserve this distinction in all evidence. |
+| Updated Floci deployment verification required | New local Terraform configuration is validated but has not been applied to Floci. Floci covers the Nginx emulator path and supported API resources. | After backup and reviewed read-only plan, verify only supported Terraform/API behavior, ALB target health and HTTP response. Floci does not prove SSM, Docker/ECR, AWS IAM, CloudWatch, billing or real ASG refresh behavior. |
+| Hosted GitHub workflow verification required | Local workflow assertions passed. The latest `main` push should trigger `.github/workflows/pull-request.yml`; hosted run/result is unverified. Dispatch-only artifact and deploy workflows have not run. | Capture run URL, exact SHA, job results and permissions for unprivileged CI. Separately verify protected environments/OIDC/saved-plan controls only after external setup and explicit dispatch approval. |
+| Real AWS verification required | Real AWS is the final target; no AWS runtime acceptance is claimed. M1 state/IAM, M3 compute/ALB, M4 Ansible, M5 workflows and M6 observability gates remain open. | Verify secured backend and locking, IAM/OIDC, SSM/artifacts/ECR, launch-template refresh, application, observability, cost controls and cleanup as staged below. |
+| Deferred or unsupported | Blue/green and staging/prod demonstrations remain deferred. Floci cannot verify AWS-only SSM, private ECR, CloudWatch delivery/alarms, SNS, Budgets, OIDC or billing. | Keep blue/green deferred until the standard lifecycle is accepted. Do not deploy staging or production merely for demonstration. |
+
+### Staged execution plan
+
+| Order | Stage, prerequisites and action | Expected evidence | Cost risk and rollback point |
+|---|---|---|---|
+| 1 | **Floci backup and read-only dev plan.** Confirm explicit Floci target, `ap-south-1`, Hermes `:4566`, dev backend/key and DynamoDB-compatible lock table. With operator approval, create a restricted, encrypted, checksummed backup of current dev state; then run a read-only plan using isolated `TF_DATA_DIR` and existing Floci backend settings. Never expose state/plan contents or commit the backup. | Backup location/checksum and state lineage/serial metadata without state contents; exact target; plan summary and saved reviewer copy. | No intended resource cost/change. Stop on backend identity/lock uncertainty; preserve original state and backend config. |
+| 2 | **Review the plan before any apply.** Inspect every create/update/delete/replacement, security-group change, launch-template version and ASG refresh, log retention reduction (dev 7 days), IAM changes, listener/target changes and existing ALB log bucket behavior. Reconcile each planned object with Floci state and emulator limitations. | Signed/recorded operator review with accepted changes, explicit exclusions, replacement/deletion list and recovery method. | No mutation. Reject unexplained replacement/deletion; do not migrate or hand-edit state. |
+| 3 | **Updated Floci deployment and supported runtime checks.** Only after separate explicit approval of the reviewed Floci changes, deploy the dev configuration. Check API/S3, port 8081, ALB listeners/target health, replacement instance and application HTTP response; compare observed ASG settings with intended config where Floci exposes them. | Before/after resource inventory, Terraform result, target-health and HTTP evidence, and recorded emulator-specific gaps. | Floci only. Roll back through reviewed Terraform configuration/state recovery; no claim for AWS SSM/Docker/CloudWatch/refresh semantics. |
+| 4 | **External demo-web-app release prerequisites.** Coordinate with that repository owner. Require tests, vulnerability scan, immutable ECR digest, full source commit, stable health/readiness/version contract, and successful image pull permissions. Produce the release manifest and Ansible artifact through their separately approved publication path. | App CI evidence, digest/source mapping, manifest validation, artifact checksum and bucket policy review. | Publication and ECR/S3 storage can incur charges; retain prior known-good manifest/artifact. No repo access or publication is assumed here. |
+| 5 | **GitHub workflow security.** First inspect the hosted unprivileged CI run for the pushed SHA. Before any dispatch workflow, configure protected environments/reviewers, required variables, narrow environment-subject OIDC roles, and private encrypted state/plan/release/SSM buckets and KMS policies. Review sensitive-plan access/retention, exact-plan metadata/checksum/freshness, concurrency, account binding and sanitized logs. | Hosted CI URL/SHA/results; environment settings evidence; IAM trust/policy review; test evidence for plan/apply separation without exposing plan contents. | No billable deployment yet. Abort before dispatch if any trust, approval, storage, account or saved-plan binding is unclear. |
+| 6 | **Real AWS bootstrap and identity prerequisites.** Obtain approved account/region, quotas, short-lived operator identity and verified caller identity. Separately provision/review versioned, encrypted, public-blocked, TLS-only state bucket and S3 native lockfile support with Terraform >=1.10; define unique dev state key. Review least-privilege plan/apply/publisher/instance roles and `iam:PassRole`, OIDC provider/trust, KMS, artifact, plan and SSM transfer policies. Activate `Project`/`Environment` cost tags. | Caller/account/region confirmation, backend controls and lock test evidence, role policy/trust review, bucket/KMS policy review, approved cost estimate. | Bootstrap itself may incur storage/KMS charges. Keep Floci DynamoDB backend untouched; no state migration. Do not continue without explicit approval. |
+| 7 | **Minimal-cost, time-limited real AWS dev.** After separate approval, run the explicitly dispatched protected dev workflow only. Review exact saved plan and cost reference before the protected apply. Use dev capacity and single-NAT defaults; enable only necessary log/metric/alarm features, set a short TTL/maintenance window, and schedule operator cleanup. Budget alerts are not spending caps. | Exact workflow/plan IDs and approval trail; resource inventory/tags; realized cost check and expiry/cleanup time. | Main risk: NAT, public IPv4, ALB/LCU, EC2/EBS, logs/metrics/KMS/S3. Stop on unexpected scale/resources; use reviewed Terraform rollback and cleanup, never manual deletion of managed resources. |
+| 8 | **Application health, idempotency, ASG replacement and release consistency.** Verify SSM inventory filters and connectivity; confirm bootstrap artifact checksum and exact release manifest; deploy the digest; check local and ALB health plus app revision endpoint. Rerun Ansible and verify no unexpected changes. Exercise one controlled ASG replacement and confirm it bootstraps the same artifact/image release and becomes healthy. | SSM session/deploy logs without secrets, healthy target, revision/digest match, idempotency output, launch-template/refresh events and replacement health. | Replacement can temporarily reduce capacity and incur instance time. Preserve one known-good healthy target and previous immutable release; abort refresh on health regression. |
+| 9 | **Failed deployment, rollback and recovery demonstration.** In disposable dev only, use a separately approved, bounded failure test with a retained prior manifest and recovery operator ready. Prove failure is surfaced, unhealthy capacity is not accepted, and rollback through the normal reviewed release/ASG process restores the prior digest and health. Exercise state recovery procedure only as a documented tabletop unless separately approved. | Failure event, alarms/log trail, blocked/unhealthy readiness, rollback approval, prior digest restored and healthy target; recovery checklist outcome. | Highest service risk in single-instance dev. Do not inject failure into an unisolated customer-facing target; stop if healthy capacity cannot be preserved. No force-unlock or state edits. |
+| 10 | **CloudWatch and budget verification.** With selected options approved, verify application/bootstrap/deployment logs, Agent memory/disk metrics, EC2/ASG/ALB metric dimensions, alarm transitions, dashboard data, confirmed SNS delivery, budget tag filtering and billing tag activation. | Timestamped metric/alarm/dashboard evidence, sanitized log samples, notification confirmation and budget configuration/alert evidence. | Ingestion, custom metrics, alarms, dashboard, SNS, KMS and retention cost; budget alerts do not cap spend. Disable optional features through reviewed Terraform changes if costs or data exposure exceed limits. |
+| 11 | **Approved cleanup and residual check.** Run the read-only cleanup preview against the exact approved AWS account/backend. Reconcile tagged inventory to Terraform state; obtain explicit cleanup approval; use reviewed Terraform operations only. Verify remaining billable resources and retained logs/artifacts/state against an explicit keep/delete list. | Preview report, approval record, Terraform cleanup result if authorized, post-cleanup AWS inventory/cost check and preserved state/artifacts evidence. | Never auto-delete by TTL or delete resources behind state. Preserve backend, logs, release rollback window and required evidence; cleanup is a separate approval gate. |
+| 12 | **Portfolio README, architecture and reproducible evidence.** Correct stale README claims (including blue/green wording), align it with the accepted single-lifecycle architecture, add/update architecture diagram, and publish sanitized commands/evidence showing prerequisites, Floci vs AWS boundaries, validated commit IDs and demo results. | README/diagram review; reproducible, secret-free evidence bundle tied to source commits and workflow runs. | No infrastructure cost. Do not include state, credentials, sensitive plans, account identifiers or unredacted logs. |
+
+Staging and production remain out of the demonstration scope. Blue/green remains deferred. Any live stage requires explicit operator approval; this plan itself authorizes no infrastructure or workflow action.
 
 ## Milestone 4 — Ansible and application deployment
 
@@ -93,7 +137,7 @@ Scope: Milestones 1–5 local implementation and focused validation are accepted
 - [ ] Preserve Milestone 5 gates: real AWS OIDC roles, GitHub protected environments, saved-plan security, artifact publication, S3 bucket/KMS policies, and `demo-web-app` image release integration remain unverified.
 - [ ] Preserve earlier real AWS state/IAM/backend, SSM, AMI/ECR, ALB, instance refresh, and application runtime acceptance requirements.
 
-Floci checks remain limited to local provider/API configuration and the existing Nginx app path. Successful Floci behavior does not verify CloudWatch Agent delivery, alarms, dashboard, SNS, budgets, cost allocation, AWS billing, or cleanup inventory. Milestone 7 has not started.
+Floci checks remain limited to local provider/API configuration and the existing Nginx app path. Successful Floci behavior does not verify CloudWatch Agent delivery, alarms, dashboard, SNS, budgets, cost allocation, AWS billing, or cleanup inventory. Milestone 7 acceptance planning is recorded above; execution has not started.
 
 ## Milestone 1 — local implementation and validation
 
@@ -214,7 +258,7 @@ The Milestone 1 implementation and user-reported workstation validation remain c
 
 ## Next action
 
-Milestone 6 local implementation and focused validation are complete. Complete the listed runtime acceptance only with explicit AWS authorization; preserve all Milestone 5 gates. Milestone 7 has not started.
+Review this Milestone 7 acceptance matrix and staged plan. The next operational step is Stage 1, which requires explicit operator approval before state backup or Terraform plan execution. Preserve the outstanding hosted CI and real AWS gates; no later stage is authorized by this plan.
 
 ## Validation evidence
 
