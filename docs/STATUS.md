@@ -16,7 +16,7 @@ Milestone 6 was pushed in three commits. Before this Milestone 7 documentation u
 - `fef4a0c feat(ansible): ship application and deployment logs`
 - `bb33141 feat(ops): add safe cleanup preview and cost guidance`
 
-The unprivileged PR workflow is configured for pushes to `main`, so a run is expected for the latest push. Its hosted result could not be verified in this session (`gh` is unavailable and GitHub Actions page/API access failed). Do not report hosted CI as passed without a run record.
+The unprivileged PR workflow is configured for pushes to `main`, so a run is expected for the latest push. Its hosted result could not be verified in this session (`gh` is unavailable and GitHub Actions page/API access failed). Do not report hosted CI as passed without a run record. When GitHub CLI access is available, retrieve evidence with `gh run list --workflow pull-request.yml --commit bb33141 --json databaseId,status,conclusion,url` and confirm the run SHA is `bb33141`.
 
 ## Milestone 7 — final integration and acceptance plan (planning only)
 
