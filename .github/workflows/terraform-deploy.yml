@@ -237,7 +237,19 @@ jobs:
           export ANSIBLE_COLLECTIONS_PATHS="$RUNNER_TEMP/ansible-release/.collections"
           secret_id=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("secret_arn", ""))')
           app_health_path=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("health_check_path", "/"))')
-          ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/deploy.yml" -e "app_image=$image" -e "release_source_commit=$source_commit" -e "ecr_registry=$registry" -e "aws_region=$AWS_REGION" -e "app_health_path=$app_health_path" -e "secret_parameter_name=$secret_id"
+          enable_cloudwatch_logs=$(python3 -c 'import json,os; print(str(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("enable_cloudwatch_logs", False)).lower())')
+          enable_host_metrics=$(python3 -c 'import json,os; print(str(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("enable_host_metrics", False)).lower())')
+          metric_namespace=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("metric_namespace", "AwsIacPlatform"))')
+          project_name=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("project_name", "aws-iac-platform"))')
+          ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/deploy.yml" \
+            -e "app_image=$image" -e "release_source_commit=$source_commit" -e "ecr_registry=$registry" \
+            -e "aws_region=$AWS_REGION" -e "environment=$DEPLOY_ENV" -e "project_name=$project_name" \
+            -e "app_health_path=$app_health_path" -e "secret_parameter_name=$secret_id" \
+            -e "enable_cloudwatch_logs=$enable_cloudwatch_logs" -e "enable_host_metrics=$enable_host_metrics" \
+            -e "metric_namespace=$metric_namespace" \
+            -e "cloudwatch_app_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/app" \
+            -e "cloudwatch_bootstrap_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/bootstrap" \
+            -e "cloudwatch_deployment_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/deployment"
           ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/verify.yml"
           alb_dns=$(TF_DATA_DIR="$RUNNER_TEMP/tfdata" terraform -chdir="environments/${DEPLOY_ENV}" output -raw alb_dns_name)
           for attempt in $(seq 1 30); do curl --fail --silent --show-error --location "http://${alb_dns}/" >/dev/null && exit 0; sleep 10; done

@@ -6,3 +6,9 @@ app_health_path: /
 docker_package_name: docker
 docker_service_name: docker
 ansible_python_interpreter: auto_silent
+enable_cloudwatch_logs: false
+enable_host_metrics: false
+metric_namespace: AwsIacPlatform
+cloudwatch_app_log_group: "/aws/ec2/{{ project_name }}/{{ environment | default('dev') }}/app"
+cloudwatch_bootstrap_log_group: "/aws/ec2/{{ project_name }}/{{ environment | default('dev') }}/bootstrap"
+cloudwatch_deployment_log_group: "/aws/ec2/{{ project_name }}/{{ environment | default('dev') }}/deployment"

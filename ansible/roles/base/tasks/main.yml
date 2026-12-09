@@ -11,3 +11,17 @@
     name: chronyd
     enabled: true
     state: started
+- name: Install CloudWatch Agent when log shipping or host metrics are enabled
+  ansible.builtin.dnf:
+    name: amazon-cloudwatch-agent
+    state: present
+  when: enable_cloudwatch_logs | bool or enable_host_metrics | bool
+- name: Configure CloudWatch Agent with bounded metrics dimensions and selected logs
+  ansible.builtin.template:
+    src: cloudwatch-agent.json.j2
+    dest: /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+    owner: root
+    group: root
+    mode: "0640"
+  when: enable_cloudwatch_logs | bool or enable_host_metrics | bool
+  notify: Apply CloudWatch Agent configuration

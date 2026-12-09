@@ -55,6 +55,8 @@
     recreate: true
     published_ports:
       - "{{ app_port }}:{{ container_port }}"
+    log_driver: "{{ 'awslogs' if enable_cloudwatch_logs | bool else omit }}"
+    log_options: "{{ {'awslogs-region': aws_region, 'awslogs-group': cloudwatch_app_log_group, 'awslogs-create-group': 'false'} if enable_cloudwatch_logs | bool else omit }}"
     env: "{{ (app_environment | default({})) | combine(application_secret_environment | default({})) }}"
     labels:
       release.source_commit: "{{ release_source_commit | default('unknown') }}"
@@ -69,3 +71,12 @@
   retries: 18
   delay: 10
   until: application_health.status == 200
+- name: Record sanitized release deployment event for CloudWatch shipping
+  ansible.builtin.lineinfile:
+    path: /var/log/ansible-deployment.log
+    create: true
+    owner: root
+    group: root
+    mode: "0640"
+    line: "deployment=healthy environment={{ environment | default('unknown') }} source_commit={{ release_source_commit | default('unknown') }} image={{ app_image }}"
+    insertafter: EOF

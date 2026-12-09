@@ -1,0 +1,46 @@
+{
+  "agent": {
+    "region": "{{ aws_region }}",
+    "metrics_collection_interval": 60,
+    "run_as_user": "root"
+  }{% if enable_host_metrics | bool %},
+  "metrics": {
+    "namespace": "{{ metric_namespace }}",
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [["InstanceId"]],
+    "metrics_collected": {
+      "mem": {
+        "measurement": ["mem_used_percent"],
+        "metrics_collection_interval": 60
+      },
+      "disk": {
+        "resources": ["/"],
+        "measurement": ["used_percent"],
+        "metrics_collection_interval": 60,
+        "ignore_file_system_types": ["sysfs", "devtmpfs", "tmpfs"]
+      }
+    }
+  }{% endif %}{% if enable_cloudwatch_logs | bool %},
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/user-data.log",
+            "log_group_name": "{{ cloudwatch_bootstrap_log_group }}",
+            "log_stream_name": "{instance_id}",
+            "initial_position": "start_of_file"
+          },
+          {
+            "file_path": "/var/log/ansible-deployment.log",
+            "log_group_name": "{{ cloudwatch_deployment_log_group }}",
+            "log_stream_name": "{instance_id}",
+            "initial_position": "start_of_file"
+          }
+        ]
+      }
+    }
+  }{% endif %}
+}

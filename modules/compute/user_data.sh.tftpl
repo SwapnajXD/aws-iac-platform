@@ -32,4 +32,8 @@ ansible-playbook playbooks/bootstrap.yml -i 'localhost,' -c local \
   -e "app_image=${app_image}" -e "release_source_commit=${release_source_commit}" -e "app_port=${app_port}" -e "container_port=${container_port}" \
   -e "ecr_registry=${ecr_registry}" -e "aws_region=${aws_region}" -e "environment=${environment}" \
   -e "secret_parameter_name=${secret_parameter_name}" -e "app_health_path=${app_health_path}" \
-  -e "bootstrap_mode=aws"
+  -e "enable_cloudwatch_logs=${enable_cloudwatch_logs}" -e "enable_host_metrics=${enable_host_metrics}" \
+  -e "metric_namespace=${metric_namespace}" -e "cloudwatch_app_log_group=${app_log_group_name}" \
+  -e "cloudwatch_bootstrap_log_group=${bootstrap_log_group_name}" \
+  -e "cloudwatch_deployment_log_group=${deployment_log_group_name}" -e "bootstrap_mode=aws" \
+  2>&1 | tee -a /var/log/ansible-deployment.log
