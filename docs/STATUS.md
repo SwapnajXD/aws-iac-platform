@@ -2,11 +2,18 @@
 
 Audit and implementation date: 2026-12-10
 Source of truth: `PROJECT_SPEC.md` and `AGENTS.md`.
-Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 local implementation and focused validation are complete; Milestone 7 is acceptance planning only. Real AWS runtime acceptance remains outstanding. No Terraform apply/destroy, live AWS provisioning, workflow dispatch, notification, artifact publication, or state migration was performed.
+Scope: Milestones 1–5 local implementation and focused validation are accepted as complete. Milestone 6 local implementation and focused validation are complete; Milestone 7 is integration and acceptance. Real AWS runtime acceptance remains outstanding. The operator applied a reviewed Floci plan; no real AWS provisioning, destroy, workflow dispatch, notification, artifact publication, or state migration was performed.
 
 ## Current milestone
 
 **Milestone 7 — Final integration and acceptance planning.** Planning only; no deployment or runtime checks were executed. Milestone 6 local implementation and focused validation were accepted complete.
+
+### Floci dev apply follow-up (2026-12-10)
+
+- Operator applied the previously reviewed Floci saved plan. It completed the planned Flow Log replacement and other preceding resource updates, then failed while enabling ASG group metrics because Floci returns `UnsupportedOperation` for `EnableMetricsCollection`.
+- The compute module now omits ASG `enabled_metrics` only when `floci_mode = true`; real AWS retains the eight group metrics. A mocked regression test covers the Floci mode, and the module README documents the emulator limitation.
+- The failed apply changed remote state before stopping. Do not reuse its saved plan; a fresh plan and review are required before any further apply. No recovery apply, state edit, or new plan was run as part of this code fix.
+- Focused validation passed: compute mocked Terraform tests 4/4, dev backend-free init/validate with AWS provider v5.100.0, `terraform fmt -check` on changed HCL, and `git diff --check`. Tests ran from a temporary module copy with a readonly dev lockfile; existing backend metadata, state, and tracked lockfiles were preserved.
 
 ### Milestone 6 completion record
 
