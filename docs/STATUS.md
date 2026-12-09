@@ -6,7 +6,7 @@ Scope: Milestones 1–5 local implementation and focused validation are accepted
 
 ## Current milestone
 
-**Milestone 7 — Final integration and acceptance planning.** Planning only; no deployment or runtime checks were executed. Milestone 6 local implementation and focused validation were accepted complete.
+**Milestone 7 — Final integration and acceptance.** A Floci dev apply was attempted and partially completed; it stopped on an unsupported Floci ASG metrics API operation. Real AWS runtime acceptance and the remaining staged checks are outstanding. Milestone 6 local implementation and focused validation were accepted complete.
 
 ### Floci dev apply follow-up (2026-12-10)
 
