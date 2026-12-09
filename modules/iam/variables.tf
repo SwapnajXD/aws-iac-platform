@@ -8,6 +8,22 @@ variable "app_log_group_name" {
   type        = string
 }
 
+variable "bootstrap_log_group_name" {
+  description = "Name of the CloudWatch log group for EC2 user-data/bootstrap output."
+  type        = string
+}
+
+variable "deployment_log_group_name" {
+  description = "Name of the CloudWatch log group for sanitized Ansible deployment events."
+  type        = string
+}
+
+variable "enable_cloudwatch_logs" {
+  description = "Grant the instance role write access to the three Terraform-managed log groups."
+  type        = bool
+  default     = false
+}
+
 variable "log_retention_days" {
   description = "Retention period for the application log group."
   type        = number

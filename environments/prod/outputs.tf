@@ -67,3 +67,18 @@ output "flow_logs_enabled" {
   description = "Whether VPC flow logs are enabled."
   value       = module.vpc.flow_logs_enabled
 }
+
+output "monitoring_alarm_names" {
+  description = "Names of configured AWS monitoring alarms, empty for Floci or when alarms are disabled."
+  value       = try(module.monitoring[0].alarm_names, [])
+}
+
+output "monitoring_dashboard_name" {
+  description = "Optional AWS operations dashboard name."
+  value       = try(module.monitoring[0].dashboard_name, null)
+}
+
+output "monthly_budget_name" {
+  description = "Optional AWS Budget name; the budget reports costs and does not cap spending."
+  value       = try(module.monitoring[0].budget_name, null)
+}

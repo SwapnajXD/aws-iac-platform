@@ -4,6 +4,18 @@ resource "aws_cloudwatch_log_group" "app" {
   tags              = var.tags
 }
 
+resource "aws_cloudwatch_log_group" "bootstrap" {
+  name              = var.bootstrap_log_group_name
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
+resource "aws_cloudwatch_log_group" "deployment" {
+  name              = var.deployment_log_group_name
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
 resource "aws_iam_role" "instance" {
   name = "${var.name}-instance"
   assume_role_policy = jsonencode({
@@ -28,17 +40,36 @@ resource "aws_iam_role_policy" "observability" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat(
+      var.enable_cloudwatch_logs ? [
+        {
+          Effect = "Allow"
+          Action = ["logs:DescribeLogStreams"]
+          Resource = [
+            aws_cloudwatch_log_group.app.arn,
+            aws_cloudwatch_log_group.bootstrap.arn,
+            aws_cloudwatch_log_group.deployment.arn
+          ]
+        },
+        {
+          Effect = "Allow"
+          Action = ["logs:CreateLogStream"]
+          Resource = [
+            "${aws_cloudwatch_log_group.app.arn}:log-stream:*",
+            "${aws_cloudwatch_log_group.bootstrap.arn}:log-stream:*",
+            "${aws_cloudwatch_log_group.deployment.arn}:log-stream:*"
+          ]
+        },
+        {
+          Effect = "Allow"
+          Action = ["logs:PutLogEvents"]
+          Resource = [
+            "${aws_cloudwatch_log_group.app.arn}:log-stream:*",
+            "${aws_cloudwatch_log_group.bootstrap.arn}:log-stream:*",
+            "${aws_cloudwatch_log_group.deployment.arn}:log-stream:*"
+          ] # CloudWatch Logs writes require stream ARNs; these wildcards are restricted to the three Terraform-managed groups.
+        }
+      ] : [],
       [
-        {
-          Effect   = "Allow"
-          Action   = ["logs:CreateLogStream", "logs:DescribeLogStreams"]
-          Resource = aws_cloudwatch_log_group.app.arn
-        },
-        {
-          Effect   = "Allow"
-          Action   = ["logs:PutLogEvents"]
-          Resource = "${aws_cloudwatch_log_group.app.arn}:log-stream:*" # PutLogEvents requires a log stream ARN and this wildcard is restricted to streams in the app log group.
-        },
         {
           Effect   = "Allow"
           Action   = ["cloudwatch:PutMetricData"]

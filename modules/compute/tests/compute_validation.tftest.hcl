@@ -48,6 +48,11 @@ run "explicit_ami_and_instance_hardening" {
     condition     = tobool(aws_launch_template.this.block_device_mappings[0].ebs[0].encrypted) == true
     error_message = "The root EBS volume must be encrypted."
   }
+
+  assert {
+    condition     = contains(aws_autoscaling_group.this.enabled_metrics, "GroupInServiceInstances") && contains(aws_autoscaling_group.this.enabled_metrics, "GroupDesiredCapacity") && aws_autoscaling_group.this.metrics_granularity == "1Minute"
+    error_message = "ASG capacity alarms require group metric collection at one-minute granularity."
+  }
 }
 
 run "uses_ssm_ami_when_override_empty" {

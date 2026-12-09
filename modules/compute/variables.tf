@@ -62,6 +62,36 @@ variable "metric_namespace" {
   default     = "AwsIacPlatform"
 }
 
+variable "enable_cloudwatch_logs" {
+  description = "Ship container stdout/stderr and bootstrap/deployment logs to Terraform-managed CloudWatch log groups."
+  type        = bool
+  default     = false
+}
+
+variable "enable_host_metrics" {
+  description = "Enable CloudWatch Agent memory and root filesystem custom metrics."
+  type        = bool
+  default     = false
+}
+
+variable "app_log_group_name" {
+  description = "Terraform-managed CloudWatch application log group name."
+  type        = string
+  default     = ""
+}
+
+variable "bootstrap_log_group_name" {
+  description = "Terraform-managed CloudWatch bootstrap log group name."
+  type        = string
+  default     = ""
+}
+
+variable "deployment_log_group_name" {
+  description = "Terraform-managed CloudWatch deployment log group name."
+  type        = string
+  default     = ""
+}
+
 variable "instance_type" {
   description = "EC2 instance type used by the Auto Scaling Group."
   type        = string

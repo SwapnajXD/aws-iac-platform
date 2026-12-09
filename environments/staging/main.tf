@@ -35,6 +35,11 @@ module "iam" {
   source                      = "../../modules/iam"
   name                        = "${var.project_name}-${var.environment}"
   app_log_group_name          = "/aws/ec2/${var.project_name}/${var.environment}/app"
+  bootstrap_log_group_name    = "/aws/ec2/${var.project_name}/${var.environment}/bootstrap"
+  deployment_log_group_name   = "/aws/ec2/${var.project_name}/${var.environment}/deployment"
+  log_retention_days          = var.log_retention_days
+  enable_cloudwatch_logs      = var.enable_cloudwatch_logs
+  metric_namespace            = var.metric_namespace
   ecr_repository_arn          = var.ecr_repository_arn
   ansible_artifact_bucket_arn = var.ansible_artifact_bucket == "" ? "" : "arn:aws:s3:::${var.ansible_artifact_bucket}"
   ansible_artifact_prefix     = "releases"
@@ -90,5 +95,42 @@ module "compute" {
   private_subnet_ids        = module.vpc.private_subnet_ids
   blue_target_group_arn     = module.alb.blue_target_group_arn
   app_port                  = var.app_port
+  detailed_monitoring       = var.detailed_monitoring
+  enable_cloudwatch_logs    = var.enable_cloudwatch_logs
+  enable_host_metrics       = var.enable_host_metrics
+  metric_namespace          = var.metric_namespace
+  app_log_group_name        = module.iam.app_log_group_name
+  bootstrap_log_group_name  = module.iam.bootstrap_log_group_name
+  deployment_log_group_name = module.iam.deployment_log_group_name
   tags                      = local.common_tags
+}
+
+module "monitoring" {
+  count  = var.target == "aws" ? 1 : 0
+  source = "../../modules/monitoring"
+
+  name                             = "${var.project_name}-${var.environment}"
+  project_name                     = var.project_name
+  environment                      = var.environment
+  aws_region                       = var.aws_region
+  metric_namespace                 = var.metric_namespace
+  asg_name                         = module.compute.asg_name
+  alb_arn_suffix                   = module.alb.alb_arn_suffix
+  target_group_arn_suffix          = module.alb.blue_target_group_arn_suffix
+  desired_capacity                 = var.desired_capacity
+  enable_alarms                    = var.enable_alarms
+  enable_dashboard                 = var.enable_dashboard
+  enable_alarm_notifications       = var.enable_alarm_notifications
+  alarm_notification_emails        = var.alarm_notification_emails
+  alarm_period_seconds             = var.alarm_period_seconds
+  alarm_evaluation_periods         = var.alarm_evaluation_periods
+  cpu_threshold_percent            = var.cpu_threshold_percent
+  target_latency_threshold_seconds = var.target_latency_threshold_seconds
+  unhealthy_target_threshold       = var.unhealthy_target_threshold
+  http_5xx_threshold_count         = var.http_5xx_threshold_count
+  enable_budget                    = var.enable_budget
+  monthly_budget_amount            = var.monthly_budget_amount
+  budget_threshold_percentages     = var.budget_threshold_percentages
+  budget_email_addresses           = var.budget_email_addresses
+  tags                             = local.common_tags
 }

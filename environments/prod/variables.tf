@@ -128,6 +128,124 @@ variable "flow_log_retention_days" {
   default     = 30
 }
 
+variable "log_retention_days" {
+  description = "Retention days for application, bootstrap, and deployment CloudWatch log groups."
+  type        = number
+  default     = 30
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1827, 3653], var.log_retention_days)
+    error_message = "Use a supported CloudWatch retention period."
+  }
+}
+
+variable "enable_cloudwatch_logs" {
+  description = "Ship application stdout/stderr and bootstrap/deployment logs to CloudWatch Logs; ingestion and storage are billable in AWS."
+  type        = bool
+  default     = false
+}
+
+variable "enable_host_metrics" {
+  description = "Enable CloudWatch Agent memory and root-disk custom metrics; custom metrics are billable in AWS."
+  type        = bool
+  default     = false
+}
+
+variable "detailed_monitoring" {
+  description = "Enable one-minute EC2 detailed monitoring; this is a billable AWS feature."
+  type        = bool
+  default     = false
+}
+
+variable "metric_namespace" {
+  description = "Namespace for bootstrap and CloudWatch Agent metrics; dimensions are limited to instance and ASG identity."
+  type        = string
+  default     = "AwsIacPlatform"
+}
+
+variable "enable_alarms" {
+  description = "Create CloudWatch alarms for compute, ASG, ALB latency, target health, and HTTP 5xx."
+  type        = bool
+  default     = false
+}
+
+variable "enable_dashboard" {
+  description = "Create the optional native CloudWatch operations dashboard."
+  type        = bool
+  default     = false
+}
+
+variable "enable_alarm_notifications" {
+  description = "Create an SNS topic and email subscriptions for alarms."
+  type        = bool
+  default     = false
+}
+
+variable "alarm_notification_emails" {
+  description = "SNS email recipients for alarm notifications; each recipient must confirm the subscription."
+  type        = list(string)
+  default     = []
+}
+
+variable "alarm_period_seconds" {
+  description = "CloudWatch alarm period in seconds; five-minute periods are the lower-cost default."
+  type        = number
+  default     = 300
+}
+
+variable "alarm_evaluation_periods" {
+  description = "Consecutive alarm periods required before a state change."
+  type        = number
+  default     = 2
+}
+
+variable "cpu_threshold_percent" {
+  description = "Average EC2 CPU alarm threshold percentage."
+  type        = number
+  default     = 80
+}
+
+variable "target_latency_threshold_seconds" {
+  description = "Blue target group p95 response-time alarm threshold in seconds."
+  type        = number
+  default     = 2
+}
+
+variable "unhealthy_target_threshold" {
+  description = "Unhealthy target count that triggers an alarm."
+  type        = number
+  default     = 1
+}
+
+variable "http_5xx_threshold_count" {
+  description = "HTTP 5xx response count threshold per alarm period."
+  type        = number
+  default     = 5
+}
+
+variable "enable_budget" {
+  description = "Create an AWS Budgets monthly cost alert. Alerts do not enforce spending limits."
+  type        = bool
+  default     = false
+}
+
+variable "monthly_budget_amount" {
+  description = "Monthly environment cost alert threshold in USD."
+  type        = number
+  default     = 100
+}
+
+variable "budget_threshold_percentages" {
+  description = "Actual monthly spend percentages that trigger budget alerts."
+  type        = list(number)
+  default     = [80, 100]
+}
+
+variable "budget_email_addresses" {
+  description = "Email recipients for optional AWS Budget alerts."
+  type        = list(string)
+  default     = []
+}
+
 variable "instance_type" {
   description = "EC2 instance type for the prod Auto Scaling Group."
   type        = string

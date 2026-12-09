@@ -48,20 +48,25 @@ resource "aws_launch_template" "this" {
     }
   }
   user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
-    app_image             = var.app_image
-    release_source_commit = var.release_source_commit
-    app_port              = var.app_port
-    container_port        = var.container_port
-    floci_mode            = var.floci_mode
-    ecr_registry          = var.ecr_registry
-    aws_region            = var.aws_region
-    environment           = var.environment
-    artifact_bucket       = var.ansible_artifact_bucket
-    artifact_key          = var.ansible_artifact_key
-    artifact_sha256       = var.ansible_artifact_sha256
-    secret_parameter_name = var.secret_parameter_name
-    app_health_path       = var.app_health_path
-    metric_namespace      = var.metric_namespace
+    app_image                 = var.app_image
+    release_source_commit     = var.release_source_commit
+    app_port                  = var.app_port
+    container_port            = var.container_port
+    floci_mode                = var.floci_mode
+    ecr_registry              = var.ecr_registry
+    aws_region                = var.aws_region
+    environment               = var.environment
+    artifact_bucket           = var.ansible_artifact_bucket
+    artifact_key              = var.ansible_artifact_key
+    artifact_sha256           = var.ansible_artifact_sha256
+    secret_parameter_name     = var.secret_parameter_name
+    app_health_path           = var.app_health_path
+    metric_namespace          = var.metric_namespace
+    enable_cloudwatch_logs    = var.enable_cloudwatch_logs
+    enable_host_metrics       = var.enable_host_metrics
+    app_log_group_name        = var.app_log_group_name
+    bootstrap_log_group_name  = var.bootstrap_log_group_name
+    deployment_log_group_name = var.deployment_log_group_name
   }))
   tag_specifications {
     resource_type = "instance"
@@ -83,7 +88,18 @@ resource "aws_autoscaling_group" "this" {
   target_group_arns         = [var.blue_target_group_arn]
   health_check_type         = "ELB"
   health_check_grace_period = var.health_check_grace_period
-  force_delete              = false
+  metrics_granularity       = "1Minute"
+  enabled_metrics = [
+    "GroupMinSize",
+    "GroupMaxSize",
+    "GroupDesiredCapacity",
+    "GroupInServiceInstances",
+    "GroupPendingInstances",
+    "GroupStandbyInstances",
+    "GroupTerminatingInstances",
+    "GroupTotalInstances"
+  ]
+  force_delete = false
   launch_template {
     id      = aws_launch_template.this.id
     version = aws_launch_template.this.latest_version
