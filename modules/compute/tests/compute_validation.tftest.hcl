@@ -55,6 +55,36 @@ run "explicit_ami_and_instance_hardening" {
   }
 }
 
+run "omits_unsupported_asg_metrics_in_floci" {
+  command = plan
+
+  variables {
+    name                  = "compute-test"
+    project_name          = "aws-iac-platform"
+    environment           = "test"
+    aws_region            = "ap-south-1"
+    ami_id                = "ami-0123456789abcdef0"
+    instance_profile_name = "mock-instance-profile"
+    security_group_id     = "sg-mock"
+    private_subnet_ids    = ["subnet-a", "subnet-b"]
+    blue_target_group_arn = "mock-blue-target-group"
+    min_size              = 1
+    desired_capacity      = 1
+    max_size              = 2
+    floci_mode            = true
+    tags = {
+      Project     = "aws-iac-platform"
+      Environment = "test"
+      ManagedBy   = "terraform"
+    }
+  }
+
+  assert {
+    condition     = length(aws_autoscaling_group.this.enabled_metrics) == 0
+    error_message = "Floci does not support ASG metrics collection."
+  }
+}
+
 run "uses_ssm_ami_when_override_empty" {
   command = plan
 

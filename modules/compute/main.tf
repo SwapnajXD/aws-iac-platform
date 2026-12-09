@@ -89,7 +89,8 @@ resource "aws_autoscaling_group" "this" {
   health_check_type         = "ELB"
   health_check_grace_period = var.health_check_grace_period
   metrics_granularity       = "1Minute"
-  enabled_metrics = [
+  # Floci does not implement EnableMetricsCollection; retain group metrics in real AWS.
+  enabled_metrics = var.floci_mode ? [] : [
     "GroupMinSize",
     "GroupMaxSize",
     "GroupDesiredCapacity",
