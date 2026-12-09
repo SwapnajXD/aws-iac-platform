@@ -8,16 +8,17 @@ locals {
 }
 
 module "vpc" {
-  source                  = "../../modules/vpc"
-  name                    = "${var.project_name}-${var.environment}"
-  vpc_cidr                = var.vpc_cidr
-  availability_zones      = var.availability_zones
-  public_subnet_cidrs     = var.public_subnet_cidrs
-  private_subnet_cidrs    = var.private_subnet_cidrs
-  nat_strategy            = var.nat_strategy
-  enable_flow_logs        = var.enable_flow_logs
-  flow_log_retention_days = var.flow_log_retention_days
-  tags                    = local.common_tags
+  source                        = "../../modules/vpc"
+  name                          = "${var.project_name}-${var.environment}"
+  vpc_cidr                      = var.vpc_cidr
+  availability_zones            = var.availability_zones
+  public_subnet_cidrs           = var.public_subnet_cidrs
+  private_subnet_cidrs          = var.private_subnet_cidrs
+  nat_strategy                  = var.nat_strategy
+  enable_flow_logs              = var.enable_flow_logs
+  flow_log_retention_days       = var.flow_log_retention_days
+  manage_default_security_group = var.target == "aws"
+  tags                          = local.common_tags
 }
 
 module "security" {

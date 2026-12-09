@@ -1,6 +1,12 @@
 resource "aws_s3_bucket" "terraform_state" {
   bucket = var.state_bucket_name
 
+  #checkov:skip=CKV2_AWS_62: No event consumer is required for Terraform state object changes.
+  #checkov:skip=CKV_AWS_18: Server access logging needs a separate protected log bucket; state access remains scoped by IAM and TLS-only bucket policy.
+  #checkov:skip=CKV2_AWS_61: Lifecycle expiry on versioned state could remove recovery points; retain versions for operator-managed recovery.
+  #checkov:skip=CKV_AWS_144: Cross-region replication is a separate DR and cost decision; versioning is enabled for recovery.
+  #checkov:skip=CKV_AWS_145: SSE-S3 meets the documented encryption requirement; a customer KMS key is not required and adds cost/Floci incompatibility.
+
   tags = {
     Project     = var.project_name
     Environment = "shared"
@@ -59,6 +65,9 @@ resource "aws_dynamodb_table" "terraform_locks" {
     type = "S"
   }
   server_side_encryption { enabled = true }
+
+  #checkov:skip=CKV_AWS_119: Lock rows contain temporary lock metadata and use DynamoDB server-side encryption; a customer-managed key adds cost without protecting application data.
+  #checkov:skip=CKV_AWS_28: Lock rows are temporary coordination data; versioned S3 state is the recovery source.
 
   tags = {
     Project     = var.project_name

@@ -59,6 +59,12 @@ variable "enable_flow_logs" {
   default     = true
 }
 
+variable "manage_default_security_group" {
+  description = "Remove all ingress and egress rules from the VPC default security group. Enable for real AWS; disable for Floci compatibility."
+  type        = bool
+  default     = false
+}
+
 variable "flow_log_retention_days" {
   description = "CloudWatch retention period in days for VPC flow logs."
   type        = number

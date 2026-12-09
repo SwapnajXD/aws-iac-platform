@@ -78,3 +78,22 @@ run "reject_fewer_than_two_zones" {
 
   expect_failures = [var.availability_zones]
 }
+
+run "clears_default_security_group_rules_when_enabled" {
+  command = plan
+
+  variables {
+    name                          = "network-validation-test"
+    manage_default_security_group = true
+    tags = {
+      Project     = "aws-iac-platform"
+      Environment = "test"
+      ManagedBy   = "terraform"
+    }
+  }
+
+  assert {
+    condition     = length(aws_default_security_group.this) == 1 && length(aws_default_security_group.this[0].ingress) == 0 && length(aws_default_security_group.this[0].egress) == 0
+    error_message = "The AWS default security group must have no ingress or egress rules when enabled."
+  }
+}

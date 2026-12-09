@@ -39,6 +39,14 @@ resource "aws_vpc" "this" {
   }
 }
 
+resource "aws_default_security_group" "this" {
+  count   = var.manage_default_security_group ? 1 : 0
+  vpc_id  = aws_vpc.this.id
+  ingress = []
+  egress  = []
+  tags    = merge(var.tags, { Name = "${var.name}-default-deny-sg" })
+}
+
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
   tags   = merge(var.tags, { Name = "${var.name}-igw" })
@@ -109,6 +117,8 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
   name              = "/aws/vpc/${var.name}/flow-logs"
   retention_in_days = var.flow_log_retention_days
   tags              = var.tags
+  #checkov:skip=CKV_AWS_338: Flow-log retention is environment-configurable at dev 7, staging 14, and prod 30 days to control cost.
+  #checkov:skip=CKV_AWS_158: CloudWatch Logs encrypts data at rest with its AWS-managed key; a customer-managed key is an optional paid control.
 }
 
 resource "aws_iam_role" "flow_logs" {

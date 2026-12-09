@@ -2,18 +2,24 @@ resource "aws_cloudwatch_log_group" "app" {
   name              = var.app_log_group_name
   retention_in_days = var.log_retention_days
   tags              = var.tags
+  #checkov:skip=CKV_AWS_338: Retention is intentionally environment-configurable at dev 7, staging 14, and prod 30 days to control cost.
+  #checkov:skip=CKV_AWS_158: CloudWatch Logs encrypts data at rest with its AWS-managed key; a customer-managed key is an optional paid control.
 }
 
 resource "aws_cloudwatch_log_group" "bootstrap" {
   name              = var.bootstrap_log_group_name
   retention_in_days = var.log_retention_days
   tags              = var.tags
+  #checkov:skip=CKV_AWS_338: Retention is intentionally environment-configurable at dev 7, staging 14, and prod 30 days to control cost.
+  #checkov:skip=CKV_AWS_158: CloudWatch Logs encrypts data at rest with its AWS-managed key; a customer-managed key is an optional paid control.
 }
 
 resource "aws_cloudwatch_log_group" "deployment" {
   name              = var.deployment_log_group_name
   retention_in_days = var.log_retention_days
   tags              = var.tags
+  #checkov:skip=CKV_AWS_338: Retention is intentionally environment-configurable at dev 7, staging 14, and prod 30 days to control cost.
+  #checkov:skip=CKV_AWS_158: CloudWatch Logs encrypts data at rest with its AWS-managed key; a customer-managed key is an optional paid control.
 }
 
 resource "aws_iam_role" "instance" {

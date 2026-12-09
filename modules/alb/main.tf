@@ -9,6 +9,13 @@ resource "aws_s3_bucket" "access_logs" {
   bucket        = local.access_log_bucket_name
   force_destroy = var.force_destroy_logs
   tags          = merge(var.tags, { Name = "${var.name}-alb-access-logs" })
+
+  #checkov:skip=CKV2_AWS_62: ALB log objects have no downstream S3 event consumer.
+  #checkov:skip=CKV_AWS_18: This bucket is the access-log destination; logging it to another S3 bucket would create an unnecessary recursive audit path.
+  #checkov:skip=CKV_AWS_21: ALB logs are write-once and expire after the configured retention; versioning would retain deleted/expired copies and add cost.
+  #checkov:skip=CKV_AWS_144: Cross-region replication is an optional paid DR feature outside this deployment's scope.
+  #checkov:skip=CKV_AWS_145: SSE-S3 provides at-rest encryption; customer-managed KMS keys are not required and add cost.
+  #checkov:skip=CKV2_AWS_61: This bucket has a separate 90-day lifecycle configuration; Checkov does not associate that resource across the reference.
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
@@ -36,6 +43,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
     filter {}
     expiration {
       days = var.access_log_expiration_days
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
     }
   }
 }
@@ -81,6 +91,10 @@ resource "aws_lb" "this" {
   enable_deletion_protection = var.enable_deletion_protection
   tags                       = merge(var.tags, { Name = "${var.name}-alb" })
 
+  #checkov:skip=CKV_AWS_150: Dev and staging intentionally keep deletion protection off for approved disposable cleanup; prod enables it.
+  #checkov:skip=CKV2_AWS_28: AWS WAF is an optional paid service and is not part of the approved minimal deployment architecture.
+  #checkov:skip=CKV2_AWS_20: With a certificate, the HTTP listener redirects to HTTPS; without one, HTTP is the documented temporary/demo behavior.
+
   access_logs {
     bucket  = aws_s3_bucket.access_logs.bucket
     prefix  = var.access_log_prefix
@@ -94,6 +108,7 @@ resource "aws_lb_target_group" "blue" {
   protocol    = "HTTP"
   target_type = "instance"
   vpc_id      = var.vpc_id
+  #checkov:skip=CKV_AWS_378: TLS terminates at the public ALB; targets are private and accept traffic only from the ALB security group.
   health_check {
     enabled             = true
     path                = var.health_check_path
@@ -113,6 +128,7 @@ resource "aws_lb_target_group" "green" {
   protocol    = "HTTP"
   target_type = "instance"
   vpc_id      = var.vpc_id
+  #checkov:skip=CKV_AWS_378: TLS terminates at the public ALB; targets are private and accept traffic only from the ALB security group.
   health_check {
     enabled             = true
     path                = var.health_check_path
@@ -131,6 +147,8 @@ resource "aws_lb_listener" "http_forward" {
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"
+  #checkov:skip=CKV_AWS_2: HTTP forwarding is used only when no ACM certificate is configured; HTTPS and HTTP-to-HTTPS redirect are enabled when a certificate is supplied.
+  #checkov:skip=CKV_AWS_103: This listener is HTTP-only when no certificate exists, so a TLS policy is inapplicable.
   default_action {
     type = "forward"
     forward {
@@ -167,6 +185,7 @@ resource "aws_lb_listener" "https" {
   port              = 443
   protocol          = "HTTPS"
   certificate_arn   = var.certificate_arn
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   default_action {
     type = "forward"
     forward {

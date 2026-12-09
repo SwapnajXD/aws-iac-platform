@@ -11,8 +11,9 @@ locals {
 resource "aws_sns_topic" "alarms" {
   count = var.enable_alarm_notifications ? 1 : 0
 
-  name = "${var.name}-alarms"
-  tags = var.tags
+  name              = "${var.name}-alarms"
+  kms_master_key_id = "alias/aws/sns"
+  tags              = var.tags
 }
 
 resource "aws_sns_topic_subscription" "email" {

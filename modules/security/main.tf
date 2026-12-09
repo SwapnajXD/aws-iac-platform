@@ -2,6 +2,7 @@ resource "aws_security_group" "alb" {
   name        = "${var.name}-alb"
   description = "Public HTTP and HTTPS ingress to the application load balancer."
   vpc_id      = var.vpc_id
+  #checkov:skip=CKV2_AWS_5: This security group is attached to the ALB through the module.security_group_id input; Checkov does not trace that module output edge.
   dynamic "ingress" {
     for_each = concat(
       [{ port = 80, description = "HTTP from approved clients" }],
@@ -29,6 +30,8 @@ resource "aws_security_group" "app" {
   name        = "${var.name}-app"
   description = "Application ingress only from the ALB security group."
   vpc_id      = var.vpc_id
+  #checkov:skip=CKV2_AWS_5: This security group is attached to the launch template through the module.app_security_group_id input; Checkov does not trace that module output edge.
+  #checkov:skip=CKV_AWS_382: Configurable outbound access supports OS packages, registries, and application dependencies; ingress remains restricted to the ALB security group.
   ingress {
     description     = "Application traffic from ALB"
     from_port       = var.app_port
