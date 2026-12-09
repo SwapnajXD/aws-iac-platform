@@ -26,6 +26,8 @@ def triggers(workflow):
 
 pr=workflows["pull-request"]
 assert "pull_request" in triggers(pr) and "id-token" not in pr["permissions"]
+ansible_checks=next(step for step in pr["jobs"]["checks"]["steps"] if step.get("name")=="Ansible lint and syntax")
+assert 'ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"' in ansible_checks["run"]
 release=workflows["ansible-artifact"]
 assert "workflow_dispatch" in triggers(release) and release["permissions"].get("id-token")=="write"
 plan=workflows["terraform-deploy"]
