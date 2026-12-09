@@ -1,0 +1,120 @@
+---
+name: Publish Ansible bootstrap artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Immutable artifact version, for example v1.2.3
+        required: true
+        type: string
+      image_digest:
+        description: Immutable ECR digest published by demo-web-app; coordinate externally
+        required: true
+        type: string
+      source_commit:
+        description: Exact 40-character demo-web-app source commit for this image digest
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ansible-artifact-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    environment: ansible-artifact-publication
+    timeout-minutes: 30
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EXPECTED_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+    steps:
+      - name: Checkout source without third-party actions
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init source
+          cd source
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+          git fetch --depth=1 origin "${COMMIT}"
+          git checkout --detach FETCH_HEAD
+      - name: Validate coordinated application release input
+        env:
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          APP_SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          assert re.fullmatch(r"[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/.+@sha256:[a-f0-9]{64}",os.environ["IMAGE_DIGEST"]), "image_digest must be an immutable ECR digest"
+          assert re.fullmatch(r"[0-9a-f]{40}",os.environ["APP_SOURCE_COMMIT"]), "source_commit must be a full demo-web-app commit SHA"
+          PY
+      - name: Install pinned AWS tooling
+        run: |
+          python3 -m pip install --user -r source/ansible/requirements.txt
+          python3 -m pip install --user ansible-lint==24.10.0
+          python3 -m pip install --user check-jsonschema==0.31.1
+          python3 -m pip install --user awscli==1.36.2
+          python3 -m pip install --user ansible-core==2.17.6
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          cd source
+          export ANSIBLE_CONFIG=ansible/ansible.cfg
+          ansible-galaxy collection install -r ansible/requirements.yml
+          ansible-lint ansible/playbooks ansible/roles
+          for playbook in ansible/playbooks/*.yml; do ansible-playbook --syntax-check "$playbook" -i localhost,; done
+      - name: Package immutable release
+        working-directory: source
+        run: ./scripts/package-ansible-artifact.sh "${VERSION}" "${RUNNER_TEMP}/artifact"
+        env:
+          VERSION: ${{ inputs.version }}
+      - name: Verify artifact checksum and derive key
+        id: artifact
+        run: |
+          artifact="${RUNNER_TEMP}/artifact/ansible-${VERSION}.tar.gz"
+          digest=$(sha256sum "$artifact" | cut -d' ' -f1)
+          printf 'key=releases/ansible/%s/ansible.tar.gz\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ inputs.version }}
+      - name: Assume narrowly scoped real AWS publisher role using OIDC
+        run: source/.github/scripts/assume-role-oidc.sh
+        env:
+          AWS_ROLE_ARN: ${{ vars.ANSIBLE_ARTIFACT_PUBLISH_ROLE_ARN }}
+      - name: Confirm expected AWS account
+        run: test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT_ID"
+      - name: Publish immutable artifact and release manifest (no overwrite)
+        run: |
+          key="${KEY}"
+          aws s3api put-object --bucket "$BUCKET" --key "$key" \
+            --body "$ARTIFACT" --server-side-encryption aws:kms --ssekms-key-id "$ARTIFACT_KMS_KEY" \
+            --metadata "sha256=${SHA256}" --if-none-match '*' >/dev/null
+          head=$(aws s3api head-object --bucket "$BUCKET" --key "$key" --query Metadata.sha256 --output text)
+          test "$head" = "$SHA256"
+          python3 - "$RUNNER_TEMP/release.json" <<'PY'
+          import json,os,sys
+          json.dump({"schema_version":1,"source_commit":os.environ["APP_SOURCE_COMMIT"],"ansible_source_commit":os.environ["GITHUB_SHA"],"image_digest":os.environ["IMAGE_DIGEST"],"ansible_artifact_key":os.environ["KEY"],"ansible_artifact_sha256":os.environ["SHA256"]},open(sys.argv[1],"w"),sort_keys=True)
+          PY
+          python3 source/scripts/validate-release-manifest.py "$RUNNER_TEMP/release.json"
+          check-jsonschema --schemafile source/schemas/release-manifest.schema.json "$RUNNER_TEMP/release.json"
+          manifest_key="releases/manifests/${VERSION}/release.json"
+          aws s3api put-object --bucket "$BUCKET" --key "$manifest_key" \
+            --body "$RUNNER_TEMP/release.json" --server-side-encryption aws:kms \
+            --ssekms-key-id "$ARTIFACT_KMS_KEY" --if-none-match '*' >/dev/null
+          printf 'Published manifest key: %s\n' "$manifest_key"
+        env:
+          BUCKET: ${{ vars.ANSIBLE_ARTIFACT_BUCKET }}
+          ARTIFACT_KMS_KEY: ${{ vars.ANSIBLE_ARTIFACT_KMS_KEY_ARN }}
+          KEY: ${{ steps.artifact.outputs.key }}
+          SHA256: ${{ steps.artifact.outputs.sha256 }}
+          ARTIFACT: ${{ runner.temp }}/artifact/ansible-${{ inputs.version }}.tar.gz
+          VERSION: ${{ inputs.version }}
+          IMAGE_DIGEST: ${{ inputs.image_digest }}
+          APP_SOURCE_COMMIT: ${{ inputs.source_commit }}

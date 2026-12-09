@@ -1,0 +1,64 @@
+---
+name: Pull request checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source without third-party actions
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init source
+          cd source
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git"
+          git fetch --depth=1 origin "${COMMIT}"
+          git checkout --detach FETCH_HEAD
+      - name: Install checksum-verified Terraform CLI
+        working-directory: source
+        run: ./scripts/install-terraform.sh
+      - name: Terraform formatting
+        working-directory: source
+        run: terraform fmt -check -recursive
+      - name: Terraform backend-free validation
+        working-directory: source
+        run: |
+          set -euo pipefail
+          for root in bootstrap environments/dev environments/staging environments/prod; do
+            data_dir="${RUNNER_TEMP}/tfdata-${root//\//-}"
+            mkdir -p "$data_dir"
+            TF_DATA_DIR="$data_dir" terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            TF_DATA_DIR="$data_dir" terraform -chdir="$root" validate
+          done
+      - name: Ansible lint and syntax
+        working-directory: source
+        run: |
+          python3 -m pip install --user -r ansible/requirements.txt ansible-lint==24.10.0
+          export PATH="$HOME/.local/bin:$PATH"
+          ansible-galaxy collection install -r ansible/requirements.yml
+          ansible-lint ansible/playbooks ansible/roles
+          for playbook in ansible/playbooks/*.yml; do ansible-playbook --syntax-check "$playbook" -i localhost,; done
+      - name: Python and shell security/config checks
+        working-directory: source
+        run: |
+          python3 scripts/test-release-manifest.py
+          python3 -m compileall -q scripts .github/scripts
+          bash -n scripts/package-ansible-artifact.sh scripts/publish-ansible-artifact.sh
+          python3 scripts/validate-release-manifest.py --help >/dev/null
+      - name: Terraform security scan
+        working-directory: source
+        run: |
+          python3 -m pip install --user checkov==3.2.342
+          export PATH="$HOME/.local/bin:$PATH"
+          checkov -d . --framework terraform --quiet
