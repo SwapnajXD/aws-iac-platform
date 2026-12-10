@@ -155,8 +155,9 @@ resource "aws_flow_log" "this" {
   traffic_type         = "ALL"
   log_destination_type = "cloud-watch-logs"
   log_destination      = aws_cloudwatch_log_group.flow_logs[0].arn
-  iam_role_arn         = aws_iam_role.flow_logs[0].arn
-  tags                 = var.tags
+  # Floci accepts but does not return this field from DescribeFlowLogs; AWS requires the role.
+  iam_role_arn = var.floci_mode ? null : aws_iam_role.flow_logs[0].arn
+  tags         = var.tags
 }
 
 moved {

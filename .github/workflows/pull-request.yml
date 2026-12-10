@@ -54,6 +54,7 @@ jobs:
         working-directory: source
         run: |
           python3 scripts/test-release-manifest.py
+          python3 scripts/test-floci-bootstrap.py
           python3 ansible/tests/test_config.py
           python3 scripts/test-cleanup-preview.py
           python3 -m compileall -q scripts .github/scripts

@@ -59,6 +59,12 @@ variable "enable_flow_logs" {
   default     = true
 }
 
+variable "floci_mode" {
+  description = "Use Floci-compatible Flow Log settings. Real AWS must retain the delivery IAM role."
+  type        = bool
+  default     = false
+}
+
 variable "manage_default_security_group" {
   description = "Remove all ingress and egress rules from the VPC default security group. Enable for real AWS; disable for Floci compatibility."
   type        = bool

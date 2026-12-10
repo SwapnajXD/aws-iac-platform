@@ -17,6 +17,7 @@ module "vpc" {
   nat_strategy                  = var.nat_strategy
   enable_flow_logs              = var.enable_flow_logs
   flow_log_retention_days       = var.flow_log_retention_days
+  floci_mode                    = var.target == "floci"
   manage_default_security_group = var.target == "aws"
   tags                          = local.common_tags
 }

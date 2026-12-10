@@ -1,12 +1,31 @@
 #!/bin/bash
 set -Eeuo pipefail
-trap 'status=$?; logger -t ansible-bootstrap "bootstrap failed with exit code $${status}"; if command -v aws >/dev/null 2>&1; then aws cloudwatch put-metric-data --region "${aws_region}" --namespace "${metric_namespace}" --metric-name BootstrapFailure --value 1 --dimensions "Environment=${environment}" || true; fi; exit "$${status}"' ERR
-exec > >(tee -a /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+on_bootstrap_error() {
+  local status="$1"
+  local line="$2"
+  local failed_command="$3"
+  trap - ERR
+  printf 'bootstrap failed: exit=%s line=%s command=%q\n' "$${status}" "$${line}" "$${failed_command}" >&2
+  if command -v logger >/dev/null 2>&1; then
+    logger -p user.err -t aws-iac-bootstrap -- "exit=$${status} line=$${line} command=$${failed_command}" || true
+  fi
+  if [ "${floci_mode}" != "true" ] && command -v aws >/dev/null 2>&1; then
+    aws cloudwatch put-metric-data --region "${aws_region}" --namespace "${metric_namespace}" --metric-name BootstrapFailure --value 1 --dimensions "Environment=${environment}" || true
+  fi
+  exit "$${status}"
+}
+trap 'on_bootstrap_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
+# A closed console/log pipe must not SIGPIPE the bootstrap process. Keep logs on disk.
+exec > >(tee --output-error=warn-nopipe -a /var/log/user-data.log) 2>&1
 
 if [ "${floci_mode}" = "true" ]; then
   # Floci EC2 is container-backed; this local path does not model SSM or Docker.
+  printf 'Floci bootstrap: installing Nginx for port %s\n' "${app_port}"
   dnf install -y nginx
-  cat > /etc/nginx/conf.d/floci-app.conf <<'NGINX'
+  install -d -m 0755 /etc/nginx/conf.d
+  cat > /etc/nginx/conf.d/floci-app.conf.tmp <<'NGINX'
 server {
     listen ${app_port};
     server_name _;
@@ -16,9 +35,31 @@ server {
     }
 }
 NGINX
+  chmod 0644 /etc/nginx/conf.d/floci-app.conf.tmp
+  mv /etc/nginx/conf.d/floci-app.conf.tmp /etc/nginx/conf.d/floci-app.conf
   nginx -t
-  systemctl enable --now nginx
-  exit 0
+
+  nginx_pid=""
+  if [ -s /run/nginx.pid ]; then
+    nginx_pid=$(cat /run/nginx.pid)
+  fi
+  if [ -n "$${nginx_pid}" ] && [ -r "/proc/$${nginx_pid}/comm" ] && [ "$(cat "/proc/$${nginx_pid}/comm")" = "nginx" ]; then
+    nginx -s reload
+  else
+    rm -f /run/nginx.pid
+    nginx
+  fi
+
+  for ((attempt = 1; attempt <= 30; attempt++)); do
+    if curl --fail --silent --max-time 2 "http://127.0.0.1:${app_port}/" >/dev/null 2>&1; then
+      printf 'Floci bootstrap: Nginx is healthy on port %s\n' "${app_port}"
+      exit 0
+    fi
+    sleep 1
+  done
+  printf 'Floci bootstrap: Nginx did not become healthy on port %s after 30 attempts\n' "${app_port}" >&2
+  curl --fail --silent --show-error --max-time 2 "http://127.0.0.1:${app_port}/" >/dev/null
+  exit 1
 fi
 
 dnf install -y awscli-2 ansible-core
@@ -36,4 +77,4 @@ ansible-playbook playbooks/bootstrap.yml -i 'localhost,' -c local \
   -e "metric_namespace=${metric_namespace}" -e "cloudwatch_app_log_group=${app_log_group_name}" \
   -e "cloudwatch_bootstrap_log_group=${bootstrap_log_group_name}" \
   -e "cloudwatch_deployment_log_group=${deployment_log_group_name}" -e "bootstrap_mode=aws" \
-  2>&1 | tee -a /var/log/ansible-deployment.log
+  2>&1 | tee --output-error=warn-nopipe -a /var/log/ansible-deployment.log
