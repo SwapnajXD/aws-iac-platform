@@ -1,4 +1,8 @@
 ---
+- name: Validate the selected immutable release before deployment
+  ansible.builtin.include_tasks: validate_release.yml
+- name: Discover optional EC2 metadata on the host
+  ansible.builtin.include_tasks: discover_metadata.yml
 - name: Authenticate to private ECR when configured
   when: ecr_registry | default('') | length > 0
   block:
@@ -42,7 +46,14 @@
       ansible.builtin.set_fact:
         application_secret_environment: "{{ application_runtime_secret.stdout | from_json }}"
       no_log: true
-- name: Pull the desired tagged application image
+- name: Prevent secrets from overriding trusted runtime fields
+  ansible.builtin.assert:
+    that:
+      - application_secret_environment | default({}) is mapping
+      - (application_secret_environment | default({})).keys() | list | intersect((app_environment | default({})).keys() | list + ['AWS_REGION', 'AVAILABILITY_ZONE', 'EC2_INSTANCE_ID', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_CONTAINER_CREDENTIALS_FULL_URI', 'AWS_CONTAINER_CREDENTIALS_RELATIVE_URI']) | length == 0
+    fail_msg: "Runtime secrets must not override release, placement, or AWS credential fields."
+  no_log: true
+- name: Pull the desired immutable application image
   community.docker.docker_image:
     name: "{{ app_image }}"
     source: pull
@@ -57,7 +68,9 @@
       - "{{ app_port }}:{{ container_port }}"
     log_driver: "{{ 'awslogs' if enable_cloudwatch_logs | bool else omit }}"
     log_options: "{{ {'awslogs-region': aws_region, 'awslogs-group': cloudwatch_app_log_group, 'awslogs-create-group': 'false'} if enable_cloudwatch_logs | bool else omit }}"
-    env: "{{ (app_environment | default({})) | combine(application_secret_environment | default({})) }}"
+    env: "{{ (app_environment | default({})) | combine(application_discovered_environment | default({})) | combine(application_secret_environment | default({})) }}"
+    network_mode: bridge
+    privileged: false
     labels:
       release.source_commit: "{{ release_source_commit | default('unknown') }}"
       release.image_digest: "{{ app_image }}"

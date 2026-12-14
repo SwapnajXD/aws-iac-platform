@@ -4,8 +4,66 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Check local application health endpoint
+    - name: Validate the selected immutable release before verification
+      ansible.builtin.include_role:
+        name: application
+        tasks_from: validate_release.yml
+    - name: Discover sanitized host placement metadata for verification
+      ansible.builtin.include_role:
+        name: application
+        tasks_from: discover_metadata.yml
+    - name: Check root, liveness, and readiness endpoints
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ app_port }}{{ app_health_path }}"
+        url: "http://127.0.0.1:{{ app_port }}{{ item }}"
         status_code: 200
         timeout: 5
+      loop:
+        - "/"
+        - "/healthz"
+        - "/readyz"
+    - name: Read application release metadata
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/version"
+        status_code: 200
+        return_content: true
+        timeout: 5
+      register: application_version
+    - name: Require trusted release metadata from the selected manifest
+      ansible.builtin.assert:
+        that:
+          - app_environment.APP_VERSION is defined
+          - app_environment.GIT_SHA is defined
+          - app_environment.IMAGE_DIGEST is defined
+          - app_environment.APP_ENV is defined
+        fail_msg: "The selected release is missing required DeployLab runtime metadata."
+    - name: Match running application release to the selected immutable release
+      ansible.builtin.assert:
+        that:
+          - application_version.json.version == app_environment.APP_VERSION
+          - application_version.json.gitSha == app_environment.GIT_SHA
+          - application_version.json.imageDigest == app_environment.IMAGE_DIGEST
+          - application_version.json.environment == app_environment.APP_ENV
+        fail_msg: "The running DeployLab version does not match the selected release manifest and environment."
+    - name: Read application runtime identity
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_port }}/api/runtime"
+        status_code: 200
+        return_content: true
+        timeout: 5
+      register: application_runtime
+    - name: Verify runtime placement matches sanitized host metadata
+      ansible.builtin.assert:
+        that:
+          - application_runtime.json.region == (application_discovered_environment.AWS_REGION | default(app_environment.AWS_REGION))
+          - application_runtime.json.instanceId == (application_discovered_environment.EC2_INSTANCE_ID | default(none))
+        fail_msg: "Runtime identity does not match sanitized host metadata."
+    - name: Verify the discovered availability zone when available
+      ansible.builtin.assert:
+        that:
+          - application_runtime.json.availabilityZone == application_discovered_environment.AVAILABILITY_ZONE
+      when: application_discovered_environment.AVAILABILITY_ZONE is defined
+    - name: Require unavailable host availability zone to remain absent
+      ansible.builtin.assert:
+        that:
+          - application_runtime.json.availabilityZone is none
+      when: application_discovered_environment.AVAILABILITY_ZONE is not defined

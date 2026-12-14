@@ -1,0 +1,19 @@
+---
+- name: Require a complete immutable DeployLab release contract
+  ansible.builtin.assert:
+    that:
+      - app_environment is defined and app_environment is mapping
+      - release_source_commit | default('') is match('^[0-9a-f]{40}$')
+      - app_image | default('') is match('^[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9]+(?:[._/-][a-z0-9]+)*@sha256:[0-9a-f]{64}$')
+      - app_environment.GIT_SHA | default('') == release_source_commit
+      - app_environment.APP_VERSION | default('') == 'v0.0.0-sha.' ~ release_source_commit
+      - app_environment.IMAGE_DIGEST | default('') == app_image.split('@')[-1]
+      - app_environment.APP_ENV | default('') in ['dev', 'staging', 'prod']
+      - app_environment.APP_ENV == deployment_environment | default('')
+      - app_environment.AWS_REGION | default('') is match('^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$')
+      - app_environment.AWS_REGION == aws_region | default('')
+      - app_image.split('.')[3] == app_environment.AWS_REGION
+      - app_environment.PORT | default('') == '80'
+      - app_environment.ENABLE_EXPERIMENTS | default('') == 'false'
+      - "'EC2_INSTANCE_ID' not in app_environment and 'AVAILABILITY_ZONE' not in app_environment"
+    fail_msg: "Missing, malformed, or inconsistent immutable DeployLab release metadata."

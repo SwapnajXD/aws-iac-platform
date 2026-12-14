@@ -69,12 +69,15 @@ install -d -m 0750 /opt/aws-iac-platform
 tar -xzf /opt/bootstrap-artifact.tar.gz -C /opt/aws-iac-platform
 cd /opt/aws-iac-platform
 export ANSIBLE_COLLECTIONS_PATHS=/opt/aws-iac-platform/.collections
+printf '%s' "${app_environment_b64}" | base64 --decode > /opt/aws-iac-platform/app-environment.json
+chmod 0600 /opt/aws-iac-platform/app-environment.json
 ansible-playbook playbooks/bootstrap.yml -i 'localhost,' -c local \
   -e "app_image=${app_image}" -e "release_source_commit=${release_source_commit}" -e "app_port=${app_port}" -e "container_port=${container_port}" \
-  -e "ecr_registry=${ecr_registry}" -e "aws_region=${aws_region}" -e "environment=${environment}" \
+  -e "ecr_registry=${ecr_registry}" -e "aws_region=${aws_region}" -e "environment=${environment}" -e "deployment_environment=${environment}" \
   -e "secret_parameter_name=${secret_parameter_name}" -e "app_health_path=${app_health_path}" \
   -e "enable_cloudwatch_logs=${enable_cloudwatch_logs}" -e "enable_host_metrics=${enable_host_metrics}" \
   -e "metric_namespace=${metric_namespace}" -e "cloudwatch_app_log_group=${app_log_group_name}" \
   -e "cloudwatch_bootstrap_log_group=${bootstrap_log_group_name}" \
-  -e "cloudwatch_deployment_log_group=${deployment_log_group_name}" -e "bootstrap_mode=aws" \
+  -e "cloudwatch_deployment_log_group=${deployment_log_group_name}" -e "bootstrap_mode=aws" -e "floci_mode=false" \
+  -e "@/opt/aws-iac-platform/app-environment.json" \
   2>&1 | tee --output-error=warn-nopipe -a /var/log/ansible-deployment.log

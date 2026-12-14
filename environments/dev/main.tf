@@ -1,4 +1,21 @@
 locals {
+  application_environment = merge(
+    {
+      PORT               = "80"
+      APP_ENV            = var.environment
+      AWS_REGION         = var.aws_region
+      LOG_LEVEL          = "info"
+      ENABLE_EXPERIMENTS = "false"
+    },
+    var.release_source_commit == "" ? {} : {
+      APP_VERSION = "v0.0.0-sha.${var.release_source_commit}"
+      GIT_SHA     = var.release_source_commit
+    },
+    strcontains(var.app_image, "@sha256:") ? {
+      IMAGE_DIGEST = split("@", var.app_image)[1]
+    } : {}
+  )
+
   common_tags = {
     Project     = var.project_name
     Environment = var.environment
@@ -105,6 +122,7 @@ module "compute" {
   app_log_group_name        = module.iam.app_log_group_name
   bootstrap_log_group_name  = module.iam.bootstrap_log_group_name
   deployment_log_group_name = module.iam.deployment_log_group_name
+  app_environment           = local.application_environment
   tags                      = local.common_tags
 }
 

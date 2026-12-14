@@ -4,11 +4,13 @@ Ansible owns host and application configuration. Terraform owns networking, IAM,
 
 ## Layout and prerequisites
 
-- `requirements.txt` pins ansible-core and its AWS Python SDK.
+- `requirements.txt` pins ansible-core and its AWS Python SDK; `requirements.yml` pins `amazon.aws` 10.3.2, which includes the `amazon.aws.aws_ssm` connection plugin used by dynamic inventory, and `community.docker`.
 - `requirements.yml` pins `amazon.aws` and `community.docker`; the packaging script vendors their exact resolved collection tarballs into the artifact.
 - `inventory/aws_ec2.yml` includes only running instances tagged with this project and selected `DEPLOY_ENV`.
 - `playbooks/bootstrap.yml`, `deploy.yml`, and `verify.yml` perform first boot, controller deployment, and health checking.
 - Roles are idempotent. Application task output that could reveal credentials uses `no_log`.
+- Terraform derives the non-secret DeployLab environment map from the selected deployment environment and immutable release commit/digest. The same map is written into the launch-template bootstrap payload and exposed as the `application_environment` Terraform output for the SSM deployment and rollback workflow. New ASG instances therefore receive the same desired release configuration.
+- On AWS, the application role requests a short-lived IMDSv2 token on the host with bounded timeouts, no proxy, and redirects disabled. It validates only the identity document's region, availability zone, and instance ID. Only `AWS_REGION`, `AVAILABILITY_ZONE` and `EC2_INSTANCE_ID` are passed to DeployLab; raw token/document data is suppressed. Metadata errors are non-fatal. Floci's direct Nginx branch exits before these AWS tasks and receives no invented EC2 metadata.
 - The base role optionally installs and configures the CloudWatch Agent. It ships user-data bootstrap and sanitized deployment event files and publishes only bounded memory/root-disk metrics; Floci's Nginx branch exits before this AWS-only role runs.
 
 Install the pinned controller packages and collections using the requirements files. Controller requirements for SSM include valid AWS credentials for the intended account/region, AWS CLI, Session Manager plugin, Python/boto3, a working SSM agent on targets, instance profile `AmazonSSMManagedInstanceCore`, and network reachability from instances to SSM/ssmmessages/ec2messages as applicable. `amazon.aws.aws_ssm` file transfer uses S3. Set `ANSIBLE_SSM_TRANSFER_BUCKET` to a dedicated bucket; grant the controller identity narrowly scoped multipart/object access to its transfer prefix and require TLS, encryption, public access blocking, versioning, and lifecycle cleanup. This is separate from the read-only instance bootstrap artifact bucket.
@@ -51,6 +53,14 @@ When `enable_cloudwatch_logs=true`, Terraform creates app/bootstrap/deployment g
 
 Terraform owns desired image/artifact references; Ansible applies the same roles to existing instances serially and checks local application readiness. Roll back by selecting the previous immutable image and artifact key/checksum, then using the normal reviewed Terraform deployment/ASG refresh procedure. Do not use mutable `latest` tags. Blue/green deployment remains deferred.
 
+DeployLab settings are passed as non-secret strings: `PORT=80`, `APP_ENV`, `AWS_REGION`, `LOG_LEVEL=info`, `ENABLE_EXPERIMENTS=false`, `APP_VERSION=v0.0.0-sha.<source_commit>`, full `GIT_SHA`, and `IMAGE_DIGEST=sha256:<digest>`. `APP_VERSION` and `GIT_SHA` match the protected DeployLab release evidence; `IMAGE_DIGEST` is the suffix of the manifest's full ECR digest. `BUILD_TIME` remains the trusted value baked into the image. Terraform does not store or emit runtime secret values. Existing Secrets Manager JSON retrieval remains `no_log` and may be used for separately approved experiment secrets.
+
+DeployLab already accepts validated `EC2_INSTANCE_ID`; runtime identity gives that value precedence over optional container metadata discovery. The host passes only validated `AWS_REGION`, `AVAILABILITY_ZONE` and `EC2_INSTANCE_ID`. Missing or malformed optional metadata is omitted; verification expects the same values or null. A valid discovered region must match the selected deployment region. No upstream application change is needed.
+
+`playbooks/verify.yml` requires HTTP 200 from `/`, `/healthz`, and `/readyz`, then checks `/version` against the selected environment, release version, full source commit, and image digest. The protected workflow supplies the map from Terraform output to both deploy and verify playbooks. ASG bootstrap runs the same application role with the same Terraform-derived map. Floci continues using its direct Nginx branch; these DeployLab/IMDS checks are AWS-only.
+
 ## Floci verification boundary
 
 When `floci_mode=true`, Terraform user data installs Nginx directly in the emulated EC2 container. Floci does not validate AWS SSM Session Manager, Docker-in-Docker, S3 bootstrap download, ECR authentication, ASG refresh, or real AWS IAM. Local verification is limited to YAML/Ansible syntax, artifact construction/checksum, and Terraform configuration validation. Do not point the AWS dynamic inventory at Floci.
+
+Release validation rejects missing or malformed digest/commit/version, inconsistent region/environment, and static per-instance placement before pulling an image. Runtime secrets cannot override release, placement or AWS credential fields. Identity equality is an application contract check; actual container IMDS/credential isolation still requires real AWS runtime verification.

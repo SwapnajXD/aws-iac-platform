@@ -14,12 +14,57 @@ def test_inventory_is_filtered_and_uses_ssm():
     assert inventory["filters"]["tag:Project"] == "aws-iac-platform"
     assert "tag:Environment" in inventory["filters"]
     assert "amazon.aws.aws_ssm" in inventory["compose"]["ansible_connection"]
+    requirements = yaml.safe_load((ROOT / "requirements.yml").read_text())
+    amazon_aws = next(item for item in requirements["collections"] if item["name"] == "amazon.aws")
+    assert amazon_aws["version"] == "10.3.2"
 
 
 def test_bootstrap_and_controller_share_roles():
     bootstrap = yaml.safe_load((ROOT / "playbooks/bootstrap.yml").read_text())[0]
     deploy = yaml.safe_load((ROOT / "playbooks/deploy.yml").read_text())[0]
     assert bootstrap["roles"] == deploy["roles"] == ["base", "docker", "application"]
+
+
+def test_runtime_metadata_is_host_only_and_optional():
+    tasks = yaml.safe_load((ROOT / "roles/application/tasks/discover_metadata.yml").read_text())
+    application_tasks = yaml.safe_load((ROOT / "roles/application/tasks/main.yml").read_text())
+    metadata_tasks = tasks[:]
+    serialized = str(metadata_tasks)
+    assert "169.254.169.254/latest/api/token" in serialized
+    assert "169.254.169.254/latest/dynamic/instance-identity/document" in serialized
+    assert "timeout" in serialized and "use_proxy" in serialized
+    assert "follow_redirects" in serialized and "no_log" in serialized
+    assert "failed_when" in serialized and "application_host_instance_id" in serialized
+    assert "'network_mode': 'bridge'" in str(application_tasks)
+    assert "'privileged': False" in str(application_tasks)
+    assert "http_put_response_hop_limit = 1" in (ROOT.parent / "modules/compute/main.tf").read_text()
+
+
+def test_verify_checks_deploylab_endpoints_and_release_metadata():
+    verify = yaml.safe_load((ROOT / "playbooks/verify.yml").read_text())[0]
+    serialized = str(verify)
+    for path in ("/", "/healthz", "/readyz", "/version", "/api/runtime"):
+        assert path in serialized
+    for field in ("APP_VERSION", "GIT_SHA", "IMAGE_DIGEST", "APP_ENV"):
+        assert field in serialized
+    assert "application_version.json.gitSha" in serialized
+    assert "application_version.json.imageDigest" in serialized
+    assert "application_runtime.json.instanceId == (application_discovered_environment.EC2_INSTANCE_ID | default(none))" in serialized
+
+
+def test_release_environment_is_shared_by_roots_and_workflow():
+    for environment in ("dev", "staging", "prod"):
+        main = (ROOT.parent / "environments" / environment / "main.tf").read_text()
+        outputs = (ROOT.parent / "environments" / environment / "outputs.tf").read_text()
+        assert 'APP_VERSION = "v0.0.0-sha.${var.release_source_commit}"' in main
+        assert "IMAGE_DIGEST = split(\"@\", var.app_image)[1]" in main
+        assert "app_environment           = local.application_environment" in main
+        assert 'output "application_environment"' in outputs
+    bootstrap = (ROOT.parent / "modules/compute/user_data.sh.tftpl").read_text()
+    workflow = (ROOT.parent / ".github/workflows/terraform-deploy.yml").read_text()
+    assert "app_environment_b64" in bootstrap
+    assert "output -json application_environment" in workflow
+    assert '"@$RUNNER_TEMP/application-environment.json"' in workflow
 
 
 def test_secret_and_checksum_contract():

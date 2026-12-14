@@ -10,11 +10,19 @@ run "explicit_ami_and_instance_hardening" {
   command = plan
 
   variables {
-    name                  = "compute-test"
-    project_name          = "aws-iac-platform"
-    environment           = "test"
-    aws_region            = "ap-south-1"
-    ami_id                = "ami-0123456789abcdef0"
+    name         = "compute-test"
+    project_name = "aws-iac-platform"
+    environment  = "test"
+    aws_region   = "ap-south-1"
+    ami_id       = "ami-0123456789abcdef0"
+    app_environment = {
+      APP_ENV            = "test"
+      AWS_REGION         = "ap-south-1"
+      ENABLE_EXPERIMENTS = "false"
+      GIT_SHA            = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      IMAGE_DIGEST       = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      PORT               = "80"
+    }
     instance_profile_name = "mock-instance-profile"
     security_group_id     = "sg-mock"
     private_subnet_ids    = ["subnet-a", "subnet-b"]
@@ -37,6 +45,28 @@ run "explicit_ami_and_instance_hardening" {
   assert {
     condition     = aws_launch_template.this.metadata_options[0].http_tokens == "required"
     error_message = "The launch template must require IMDSv2."
+  }
+
+  assert {
+    condition     = aws_launch_template.this.metadata_options[0].http_put_response_hop_limit == 1
+    error_message = "The IMDS response hop limit must remain one so bridged containers cannot reach instance-profile credentials."
+  }
+
+  assert {
+    condition = strcontains(
+      base64decode(aws_launch_template.this.user_data),
+      base64encode(jsonencode({
+        app_environment = {
+          APP_ENV            = "test"
+          AWS_REGION         = "ap-south-1"
+          ENABLE_EXPERIMENTS = "false"
+          GIT_SHA            = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          IMAGE_DIGEST       = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          PORT               = "80"
+        }
+      }))
+    )
+    error_message = "The immutable, non-secret application environment must be embedded in the AWS bootstrap data."
   }
 
   assert {

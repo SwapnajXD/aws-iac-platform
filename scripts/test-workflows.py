@@ -29,9 +29,17 @@ assert "pull_request" in triggers(pr) and "id-token" not in pr["permissions"]
 ansible_checks=next(step for step in pr["jobs"]["checks"]["steps"] if step.get("name")=="Ansible lint and syntax")
 assert 'ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"' in ansible_checks["run"]
 release=workflows["ansible-artifact"]
-assert "workflow_dispatch" in triggers(release) and release["permissions"].get("id-token")=="write"
+assert set(triggers(release)) == {"workflow_dispatch"} and release["permissions"].get("id-token")=="write"
 plan=workflows["terraform-deploy"]
-assert "workflow_dispatch" in triggers(plan)
+assert set(triggers(plan)) == {"workflow_dispatch"}
+for job_name in ("plan", "apply"):
+    steps = plan["jobs"][job_name]["steps"]
+    oidc = next(step for step in steps if "assume-role-oidc.sh" in step.get("run", ""))
+    assert oidc.get("working-directory", ".") == "."
+    assert oidc["run"] == "source/.github/scripts/assume-role-oidc.sh"
+    assert (ROOT / oidc["run"].removeprefix("source/")).is_file()
+    installer = next(step for step in steps if "./scripts/install-terraform.sh" in step.get("run", ""))
+    assert 'export PATH="$RUNNER_TEMP/terraform-bin:$PATH"' in installer["run"]
 assert plan["concurrency"]["cancel-in-progress"] is False
 assert plan["jobs"]["apply"]["needs"]=="plan"
 assert plan["jobs"]["apply"]["environment"]=="${{ inputs.environment }}"

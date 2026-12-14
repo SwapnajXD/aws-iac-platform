@@ -274,12 +274,12 @@ variable "max_size" {
 }
 
 variable "app_image" {
-  description = "Tagged container image to run; use demo-web-app's published tag for deployment."
+  description = "Immutable DeployLab ECR digest for AWS; explicit non-latest image tag for Floci."
   type        = string
   default     = "nginx:1.27.5-alpine"
   validation {
-    condition     = (can(regex("^[^@]+:[^/:@]+$", trimspace(var.app_image))) && !endswith(lower(trimspace(var.app_image)), ":latest") && (var.ecr_registry == "" || startswith(var.app_image, "${var.ecr_registry}/"))) || (can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/.+@sha256:[a-f0-9]{64}$", trimspace(var.app_image))) && var.ecr_registry != "" && var.ecr_repository_arn != "" && startswith(var.app_image, "${var.ecr_registry}/"))
-    error_message = "app_image must use an explicit non-latest tag or immutable ECR sha256 digest and match ecr_registry when configured."
+    condition     = (var.target != "aws" || can(regex("@sha256:[a-f0-9]{64}$", var.app_image))) && ((can(regex("^[^@]+:[^/:@]+$", trimspace(var.app_image))) && !endswith(lower(trimspace(var.app_image)), ":latest") && (var.ecr_registry == "" || startswith(var.app_image, "${var.ecr_registry}/"))) || (can(regex("^[0-9]{12}\\.dkr\\.ecr\\.[a-z0-9-]+\\.amazonaws\\.com/.+@sha256:[a-f0-9]{64}$", trimspace(var.app_image))) && var.ecr_registry != "" && var.ecr_repository_arn != "" && startswith(var.app_image, "${var.ecr_registry}/")))
+    error_message = "app_image must use an immutable ECR digest for AWS (Floci may use an explicit non-latest tag) and match configured ECR scope."
   }
 }
 
@@ -438,7 +438,7 @@ variable "release_source_commit" {
   type        = string
   default     = ""
   validation {
-    condition     = var.release_source_commit == "" || can(regex("^[0-9a-f]{40}$", var.release_source_commit))
-    error_message = "release_source_commit must be empty or a 40-character lowercase commit SHA."
+    condition     = (var.target != "aws" && var.release_source_commit == "") || can(regex("^[0-9a-f]{40}$", var.release_source_commit))
+    error_message = "release_source_commit must be a 40-character lowercase commit SHA for AWS; Floci may leave it empty."
   }
 }

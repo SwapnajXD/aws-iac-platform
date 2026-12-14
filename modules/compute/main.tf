@@ -67,6 +67,7 @@ resource "aws_launch_template" "this" {
     app_log_group_name        = var.app_log_group_name
     bootstrap_log_group_name  = var.bootstrap_log_group_name
     deployment_log_group_name = var.deployment_log_group_name
+    app_environment_b64       = base64encode(jsonencode({ app_environment = var.app_environment }))
   }))
   tag_specifications {
     resource_type = "instance"

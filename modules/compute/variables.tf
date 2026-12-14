@@ -262,3 +262,9 @@ variable "release_source_commit" {
     error_message = "release_source_commit must be empty or a 40-character lowercase commit SHA."
   }
 }
+
+variable "app_environment" {
+  description = "Non-secret DeployLab runtime settings shared by instance bootstrap and controller deployment."
+  type        = map(string)
+  default     = {}
+}

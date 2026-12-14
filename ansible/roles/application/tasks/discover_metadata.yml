@@ -1,0 +1,67 @@
+---
+- name: Reset optional host metadata for this discovery
+  ansible.builtin.set_fact:
+    application_discovered_environment: {}
+    application_host_instance_id: ""
+    application_host_region: ""
+    application_host_availability_zone: ""
+- name: Request a short-lived IMDSv2 token on the host
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/api/token
+    method: PUT
+    headers:
+      X-aws-ec2-metadata-token-ttl-seconds: "60"
+    return_content: true
+    status_code: 200
+    timeout: 2
+    use_proxy: false
+    follow_redirects: none
+  register: application_imds_token
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not (floci_mode | default(false) | bool)
+- name: Read the host EC2 instance identity document with IMDSv2
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/dynamic/instance-identity/document
+    headers:
+      X-aws-ec2-metadata-token: "{{ application_imds_token.content | default('') }}"
+    return_content: true
+    status_code: 200
+    timeout: 2
+    use_proxy: false
+    follow_redirects: none
+  register: application_imds_identity
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - not (floci_mode | default(false) | bool)
+    - application_imds_token.status | default(0) | int == 200
+- name: Keep the IMDS identity document private to Ansible
+  ansible.builtin.set_fact:
+    application_identity_document: "{{ application_imds_identity.json if (application_imds_identity.json is defined and application_imds_identity.json is mapping) else {} }}"
+  no_log: true
+  when: not (floci_mode | default(false) | bool)
+- name: Keep only validated host placement metadata
+  ansible.builtin.set_fact:
+    application_host_instance_id: "{{ application_identity_document.get('instanceId', '') if (application_identity_document.get('instanceId', '') is string and application_identity_document.get('instanceId', '') is match('^i-(?:[a-f0-9]{8}|[a-f0-9]{17})$')) else '' }}"
+    application_host_region: "{{ application_identity_document.get('region', '') if (application_identity_document.get('region', '') is string and application_identity_document.get('region', '') is match('^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$')) else '' }}"
+    application_host_availability_zone: "{{ application_identity_document.get('availabilityZone', '') if (application_identity_document.get('availabilityZone', '') is string and application_identity_document.get('availabilityZone', '') is match('^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+[a-z]$')) else '' }}"
+  no_log: true
+  when: not (floci_mode | default(false) | bool)
+- name: Build DeployLab placement variables from validated host metadata
+  ansible.builtin.set_fact:
+    application_discovered_environment: >-
+      {{ {}
+         | combine({'AWS_REGION': application_host_region} if application_host_region | default('') | length > 0 else {})
+         | combine({'EC2_INSTANCE_ID': application_host_instance_id} if application_host_instance_id | default('') | length > 0 else {})
+         | combine({'AVAILABILITY_ZONE': application_host_availability_zone} if application_host_availability_zone | default('') | length > 0 and application_host_availability_zone.startswith(application_host_region) and application_host_region | length > 0 else {}) }}
+  no_log: true
+  when: not (floci_mode | default(false) | bool)
+- name: Reject host placement outside the selected release region
+  ansible.builtin.assert:
+    that:
+      - application_discovered_environment.AWS_REGION == aws_region
+    fail_msg: "Host metadata region differs from the selected release region."
+  when: application_discovered_environment.AWS_REGION is defined
