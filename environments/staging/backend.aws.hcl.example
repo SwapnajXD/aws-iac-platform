@@ -4,3 +4,5 @@ key          = "aws-iac-platform/staging/terraform.tfstate"
 region       = "ap-south-1"
 encrypt      = true
 use_lockfile = true
+# Clear the Floci-only lock table inherited from backend.tf.
+dynamodb_table = ""

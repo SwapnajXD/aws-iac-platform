@@ -74,7 +74,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
       - name: Assume plan role using GitHub OIDC
-        run: ../source/.github/scripts/assume-role-oidc.sh
+        run: source/.github/scripts/assume-role-oidc.sh
       - name: Confirm expected AWS account
         run: test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT_ID"
       - name: Download and validate immutable release manifest
@@ -96,6 +96,7 @@ jobs:
         working-directory: source
         run: |
           ./scripts/install-terraform.sh
+          export PATH="$RUNNER_TEMP/terraform-bin:$PATH"
           mkdir -p "$RUNNER_TEMP/tfdata"
           cp "environments/${DEPLOY_ENV}/backend.aws.hcl.example" "$RUNNER_TEMP/backend.hcl"
           sed -i "s|bucket       = .*|bucket       = \"${STATE_BUCKET}\"|; s|key          = .*|key          = \"${STATE_KEY}\"|; s|region       = .*|region       = \"${AWS_REGION}\"|" "$RUNNER_TEMP/backend.hcl"
@@ -197,7 +198,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
       - name: Assume protected apply role using GitHub OIDC
-        run: ../source/.github/scripts/assume-role-oidc.sh
+        run: source/.github/scripts/assume-role-oidc.sh
       - name: Confirm expected AWS account
         run: test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT_ID"
       - name: Download release manifest for integrity verification
@@ -211,6 +212,7 @@ jobs:
         working-directory: source
         run: |
           ./scripts/install-terraform.sh
+          export PATH="$RUNNER_TEMP/terraform-bin:$PATH"
           mkdir -p "$RUNNER_TEMP/tfdata"
           cp "environments/${DEPLOY_ENV}/backend.aws.hcl.example" "$RUNNER_TEMP/backend.hcl"
           sed -i "s|bucket       = .*|bucket       = \"${STATE_BUCKET}\"|; s|key          = .*|key          = \"${STATE_KEY}\"|; s|region       = .*|region       = \"${AWS_REGION}\"|" "$RUNNER_TEMP/backend.hcl"
@@ -241,16 +243,30 @@ jobs:
           enable_host_metrics=$(python3 -c 'import json,os; print(str(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("enable_host_metrics", False)).lower())')
           metric_namespace=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("metric_namespace", "AwsIacPlatform"))')
           project_name=$(python3 -c 'import json,os; print(json.loads(os.environ["TERRAFORM_INPUTS_JSON"]).get("project_name", "aws-iac-platform"))')
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata" terraform -chdir="environments/${DEPLOY_ENV}" output -json application_environment > "$RUNNER_TEMP/application-environment-values.json"
+          python3 - "$RUNNER_TEMP/application-environment-values.json" "$RUNNER_TEMP/application-environment.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          values = json.loads(Path(sys.argv[1]).read_text())
+          Path(sys.argv[2]).write_text(json.dumps({"app_environment": values}, sort_keys=True) + "\n")
+          PY
+          chmod 600 "$RUNNER_TEMP/application-environment.json"
           ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/deploy.yml" \
             -e "app_image=$image" -e "release_source_commit=$source_commit" -e "ecr_registry=$registry" \
-            -e "aws_region=$AWS_REGION" -e "environment=$DEPLOY_ENV" -e "project_name=$project_name" \
+            -e "aws_region=$AWS_REGION" -e "environment=$DEPLOY_ENV" -e "deployment_environment=$DEPLOY_ENV" -e "project_name=$project_name" \
+            -e "floci_mode=false" -e "@$RUNNER_TEMP/application-environment.json" \
             -e "app_health_path=$app_health_path" -e "secret_parameter_name=$secret_id" \
             -e "enable_cloudwatch_logs=$enable_cloudwatch_logs" -e "enable_host_metrics=$enable_host_metrics" \
             -e "metric_namespace=$metric_namespace" \
             -e "cloudwatch_app_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/app" \
             -e "cloudwatch_bootstrap_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/bootstrap" \
             -e "cloudwatch_deployment_log_group=/aws/ec2/$project_name/$DEPLOY_ENV/deployment"
-          ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/verify.yml"
+          ansible-playbook "$RUNNER_TEMP/ansible-release/playbooks/verify.yml" \
+            -e "app_image=$image" -e "release_source_commit=$source_commit" \
+            -e "aws_region=$AWS_REGION" -e "environment=$DEPLOY_ENV" -e "deployment_environment=$DEPLOY_ENV" \
+            -e "floci_mode=false" -e "@$RUNNER_TEMP/application-environment.json"
           alb_dns=$(TF_DATA_DIR="$RUNNER_TEMP/tfdata" terraform -chdir="environments/${DEPLOY_ENV}" output -raw alb_dns_name)
           for attempt in $(seq 1 30); do curl --fail --silent --show-error --location "http://${alb_dns}/" >/dev/null && exit 0; sleep 10; done
           echo "ALB smoke check failed; rerun with the previous immutable manifest to roll back." >&2

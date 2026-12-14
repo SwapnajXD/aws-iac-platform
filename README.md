@@ -1,35 +1,33 @@
-# Floci AWS Infrastructure as Code & Deployment Automation
+# AWS Infrastructure Automation Platform
 
-Terraform models an AWS-style multi-environment platform and targets the Floci emulator running on Hermes in the Olympus homelab. Terraform keeps using HashiCorp's AWS provider; provider and backend requests go to `http://hermes:4566` from Artemis.
+Terraform provisions reusable dev, staging and prod infrastructure: private EC2 Auto Scaling Groups, Docker and Ansible behind a public ALB. Hosts use SSM Session Manager; no SSH or bastion is required. DeployLab is the separate application repository; this repository consumes its immutable ECR image digest and source commit.
 
-## Connect to homelab Floci
+## Targets and setup order
 
-From Artemis, the verified endpoint is `http://hermes:4566`. Override it only if the homelab hostname changes:
+Select the target explicitly before initialization. The region defaults to `ap-south-1`.
 
-```sh
-export TF_VAR_floci_endpoint="http://hermes:4566"
-```
+- **Floci:** `target=floci`, `floci_mode=true`, endpoint `http://hermes:4566` from Artemis, literal dummy credentials `test`, S3-compatible state and DynamoDB-compatible locking. These values belong only in local ignored configuration. Its Nginx runtime does not validate Docker, ECR, SSM or real AWS IAM.
+- **AWS:** `target=aws`, `floci_mode=false`, approved short-lived identity, no emulator endpoints or dummy credentials. Environment roots require Terraform >=1.10; workflows install pinned 1.10.5. Lockfiles pin AWS provider 5.100.0 (`~> 5.0`). Native S3 state locking uses `use_lockfile=true`; AWS backend examples explicitly clear the inherited Floci DynamoDB table.
 
-Set the same endpoint in the ignored environment `backend.hcl` for S3 state and DynamoDB locks. The provider/backend use dummy `test` values, not AWS credentials. Keep Floci reachable only through the trusted homelab path. See [Floci setup](bootstrap/README.md) for backend initialization.
+Before real AWS initialization, review account/region, IAM/OIDC, protected GitHub environments, private encrypted state/plan/artifact/SSM-transfer buckets, ECR access, SSM connectivity, network egress and cost approval. See [bootstrap and recovery](bootstrap/README.md), [workflow setup](docs/ci-cd.md), and [network architecture](docs/network-architecture.md). State migration requires separate approval.
 
-Floci emulates the AWS APIs used here while Terraform retains AWS resource types and the HashiCorp AWS provider. See the [Floci Terraform guide](https://floci.io/floci/getting-started/terraform/) and its [supported services](https://floci.io/aws/).
+## Release contract
 
-## Architecture
+DeployLab builds/tests/scans the application separately. Its ECR `aws-handoff.json` contains `image_digest` (`repository@sha256:...`) and `source_commit` (full lowercase Git SHA). A GHCR digest alone is not an ECR handoff. The platform publication workflow adds the Ansible source commit, immutable artifact key and checksum to the release manifest.
 
-See [network architecture](docs/network-architecture.md). These AWS resource APIs are emulated on Hermes; this repository does not provision actual AWS cloud resources.
+Terraform supplies the same release version, source commit, digest and environment to ASG bootstrap and controller deployment. Ansible discovers sanitized placement on the host through bounded IMDSv2 requests and injects DeployLab-supported region, availability zone and `EC2_INSTANCE_ID`. Containers use bridge networking; IMDSv2 remains required with response hop limit 1. Credentials and metadata tokens are not injected.
 
-## What this demonstrates
+Malformed or inconsistent release metadata fails before image pull. Deployment verifies readiness, `/version` and `/api/runtime`. Unavailable optional placement remains absent. Runtime secrets cannot override trusted release or placement fields. See [Ansible deployment](ansible/README.md) and [operations, rollback and cleanup](docs/operations.md).
 
-- Reusable Terraform modules and isolated environment state using Hermes Floci's S3 and DynamoDB APIs.
-- Private EC2 networking modeled behind a public load balancer.
-- IAM/OIDC policies represented through Floci's local IAM API.
-- Blue/green traffic shifting through weighted ALB target groups.
+## Progress and validation boundaries
 
-## Project phases
+| Milestone | Current status |
+|---|---|
+| 1–3: state, network, compute/ALB | Local implementation accepted; AWS runtime pending |
+| 4–6: Ansible, CI/CD, operations | Local implementation accepted; DeployLab contract finalized locally; AWS runtime pending |
+| 7: integration and demonstration | Floci functional recovery accepted with limitations; real AWS lifecycle evidence pending |
+| Advanced delivery | Blue/green deferred until the standard lifecycle is verified |
 
-| Phase | Scope | Status |
-|---|---|---|
-| 0 | State and IAM/OIDC bootstrap | Scaffolded for Floci |
-| 1 | Network and security foundations | Implemented for dev |
-| 2 | ALB, compute, and instance IAM | Implemented for dev |
-| 3 | Deployment automation and blue/green rollout | Planned |
+See [STATUS.md](docs/STATUS.md) for exact validation evidence and unresolved Floci convergence differences. Historical hosted CI success is operator-reported; ECR publication remains unverified. Monitoring, budgets, AWS release consistency, SSM idempotency, rollback and cleanup require separately approved real AWS verification. Budgets alert rather than cap spending; dev TTL does not automatically delete resources.
+
+Workflows are manually dispatched for artifact publication and reviewed saved-plan deployment. Production protection and external prerequisite configuration must be verified before use. No infrastructure action is authorized by these instructions.

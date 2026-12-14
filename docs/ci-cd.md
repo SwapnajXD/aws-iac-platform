@@ -3,8 +3,8 @@
 ## Workflow boundaries
 
 - `.github/workflows/pull-request.yml` runs without AWS credentials or `id-token: write`: Terraform format/backend-free validation, Ansible lint/syntax, manifest/config tests, and Checkov Terraform scanning. Fork PRs get no cloud identity. The PR workflow uses no GitHub Actions (`uses:` steps); all third-party action SHAs are therefore inapplicable. If an action is introduced later, verify its full commit SHA from the upstream repository and record the source/release checked; do not substitute a tag or guessed SHA.
-- `.github/workflows/ansible-artifact.yml` is `workflow_dispatch` only. It accepts the immutable ECR digest and full source commit published by the separate `demo-web-app` repository, packages the pinned Ansible release, and publishes an immutable artifact plus release manifest to private S3 after approval of the `ansible-artifact-publication` environment.
-- `.github/workflows/terraform-deploy.yml` is `workflow_dispatch` only for dev, staging, or prod. The operator supplies an immutable manifest key and cost-review confirmation/reference. It creates and stores a sensitive Terraform plan, then pauses at the protected environment before applying that exact plan. After apply, it downloads the same manifest's Ansible artifact, verifies its checksum, deploys over SSM, checks local and ALB HTTP health, and reports the previous manifest as the manual rollback reference. Infrastructure and application release therefore share a single release manifest. A failed deployment does not silently mutate back; dispatch the prior immutable manifest for an approved rollback.
+- `.github/workflows/ansible-artifact.yml` is `workflow_dispatch` only. It accepts the immutable ECR digest and full source commit published by the separate DeployLab repository, packages the pinned Ansible release, and publishes an immutable artifact plus release manifest to private S3 after approval of the `ansible-artifact-publication` environment.
+- `.github/workflows/terraform-deploy.yml` is `workflow_dispatch` only for dev, staging, or prod. The operator supplies an immutable manifest key and cost-review confirmation/reference. It creates and stores a sensitive Terraform plan, then pauses at the protected environment before applying that exact plan. After apply, it reads Terraform's non-secret `application_environment` output, passes the same map to SSM deploy and verify playbooks, checks local and ALB health, and reports the previous manifest as the manual rollback reference. ASG bootstrap derives the equivalent map from the same Terraform release inputs. A failed deployment does not silently mutate back; dispatch the prior immutable manifest for an approved rollback.
 
 No scheduled provisioning, automatic apply, destroy, or cleanup workflow exists. Blue/green deployment remains deferred. Floci validation stays local; GitHub AWS workflows never use Hermes endpoints or dummy credentials.
 
@@ -13,7 +13,7 @@ No scheduled provisioning, automatic apply, destroy, or cleanup workflow exists.
 `schemas/release-manifest.schema.json` defines a strict JSON object with no extra keys:
 
 - `schema_version`: integer `1`.
-- `source_commit`: 40-character demo-web-app commit associated with the image digest.
+- `source_commit`: 40-character DeployLab commit associated with the image digest.
 - `ansible_source_commit`: 40-character platform commit used to build the Ansible artifact.
 - `image_digest`: immutable private ECR `repository@sha256:...` reference in the selected environment region.
 - `ansible_artifact_key`: immutable `releases/ansible/vN/ansible.tar.gz` key.
@@ -21,7 +21,7 @@ No scheduled provisioning, automatic apply, destroy, or cleanup workflow exists.
 
 Both publication and deployment validate the manifest. The deployment also downloads and checksums the Ansible artifact before controller execution. Terraform receives the digest, its ECR registry/repository scope, source commit, artifact key, checksum, and artifact bucket as generated non-secret JSON tfvars. New ASG instances receive those same references from the launch template and run the packaged canonical roles at boot. The Docker container is labeled with the source commit and image digest.
 
-The application repository remains separate and was not modified. Its release process must provide the exact ECR digest and corresponding full source commit; the platform workflow does not build or scan application code. Require application tests and vulnerability scanning before publishing the digest, and preserve the same digest across environment promotion. The manifest records the application source commit and the distinct platform commit used for the Ansible artifact.
+DeployLab remains a separate repository and its build-once test, scan, GHCR, and approved ECR workflows are consumed as-is; the platform does not recreate those jobs or modify DeployLab. Its ECR `aws-handoff.json` supplies the exact digest and corresponding full source commit. Preserve that digest across environment promotion. The manifest records the DeployLab source commit and the distinct platform commit used for the Ansible artifact.
 
 ## Protected GitHub environment configuration
 
@@ -34,7 +34,7 @@ Required environment variables (values must be independently reviewed):
 - `TERRAFORM_STATE_BUCKET`, `TERRAFORM_PLAN_BUCKET`, `PLAN_KMS_KEY_ARN`.
 - `ANSIBLE_ARTIFACT_BUCKET` (stores immutable artifacts and manifests), `ANSIBLE_ARTIFACT_KMS_KEY_ARN`, and `ANSIBLE_SSM_TRANSFER_BUCKET`.
 - `TERRAFORM_INPUTS_JSON`: complete non-secret environment-specific JSON variable map, including `target: aws`, `floci_mode: false`, matching `environment` and `aws_region`, capacity/network/AMI/certificate settings, and any non-secret secret identifier (`secret_arn`). It must contain no secret values, access keys, passwords, or tokens.
-The application health path and optional secret ARN are read from the same `TERRAFORM_INPUTS_JSON` used to create the plan, keeping Terraform and Ansible inputs aligned.
+The application health path and optional secret ARN are read from the same `TERRAFORM_INPUTS_JSON` used to create the plan, keeping Terraform and Ansible inputs aligned. Terraform derives `PORT=80`, `APP_ENV`, `AWS_REGION`, `LOG_LEVEL`, `ENABLE_EXPERIMENTS=false`, the commit-derived DeployLab `APP_VERSION`, full `GIT_SHA`, and bare `IMAGE_DIGEST` from the approved environment/release values. Host-discovered region/AZ are added by Ansible after bounded IMDSv2 calls; secrets are excluded from this map.
 
 No long-lived AWS access key is required. GitHub secrets should remain empty unless a separate reviewed notification/integrity mechanism is introduced. Application secret values remain in Secrets Manager and are fetched at runtime by the scoped EC2 role.
 
@@ -48,7 +48,7 @@ Create and verify these resources outside this repository's automated workflows 
 4. Apply role: same environment state/lock access, decrypt its saved plan, and narrowly scoped resource mutation permissions with only required `iam:PassRole`. It also needs SSM `StartSession` restricted to project/environment-tagged instances, `ssm:DescribeInstanceInformation`/EC2 inventory reads, and S3 transfer-prefix access for `amazon.aws.aws_ssm`.
 5. Artifact publisher role: conditional create-only writes to `releases/ansible/*` and `releases/manifests/*`, plus KMS data-key/encrypt permissions. It must not write Terraform state or plans.
 6. EC2 instance role: read-only `GetObject` for the artifact prefix, scoped ECR pull, scoped runtime secret access, and existing SSM/observability permissions. It does not write to either artifact bucket.
-7. State bucket: versioning, encryption, Block Public Access, TLS-only bucket policy, narrow state and `.tflock` access. Real AWS initializes with S3 native locking on Terraform >=1.10; workflow passes `dynamodb_table=` to override the static Floci-compatible backend setting.
+7. State bucket: versioning, encryption, Block Public Access, TLS-only bucket policy, narrow state and `.tflock` access. Real AWS initializes with S3 native locking on Terraform >=1.10; AWS backend examples set `dynamodb_table=""` and the workflow also passes `dynamodb_table=` to override the static Floci-compatible backend setting.
 8. Artifact bucket: versioning, SSE-KMS, Block Public Access, TLS-only policy, create-only release paths, publisher/reader scopes, and retention for rollback. SSM transfer bucket is separate, encrypted, private, prefix-scoped, and lifecycle-managed.
 9. Plan bucket: SSE-KMS, Block Public Access, TLS-only, separate plan/apply access, and lifecycle expiration no later than 24 hours. The workflow additionally rejects plans older than 30 minutes. Do not expose plan objects through PR artifacts or logs.
 
@@ -62,8 +62,10 @@ Review the sanitized counts and cost estimate/reference before approval. These w
 
 ## Deployment verification and rollback
 
-Ansible deploys the image digest in the manifest over SSM and runs its local readiness check. The workflow then checks the ALB endpoint. For stronger revision verification, the separate application should expose a stable version endpoint that reports the source commit; wire that contract once confirmed in `demo-web-app`. If health fails, stop and dispatch the previous manifest through the same reviewed process. That restores the previous Terraform release references, lets ASG refresh use the previous artifact/image, and has the canonical Ansible artifact deploy the previous image to running instances. Keep prior manifests and artifacts for the approved rollback window. Do not alter blue/green weights or listeners.
+Ansible deploys the image digest in the manifest over SSM. Verification requires HTTP 200 from `/`, `/healthz`, and `/readyz`, matches `/version` release/version/commit/digest/environment to Terraform output, and checks `/api/runtime` region/AZ. Runtime region, availability zone and instance ID must match the sanitized host values; unavailable optional values remain null. DeployLab already supports host-provided `EC2_INSTANCE_ID`. If health or release evidence fails, stop and dispatch the previous manifest through the same reviewed process. That restores the previous Terraform release references, lets ASG refresh use the previous artifact/image, and has the canonical Ansible artifact deploy the previous image and environment to running instances. Keep prior manifests and artifacts for the approved rollback window. Do not alter blue/green weights or listeners.
 
 ## Local Floci path
 
 Use local Terraform with explicit `target=floci`, `floci_mode=true`, Hermes `http://hermes:4566`, region `ap-south-1`, and dummy credentials only from the local Floci configuration. The local Nginx path does not validate GitHub OIDC, real S3 locking, ECR, SSM, AWS launch-template replacement, or AWS IAM. Never run the real AWS workflow against Floci or allow a Floci endpoint in AWS-mode provider configuration.
+
+Release validation rejects missing or malformed digest/commit/version, inconsistent region/environment, and static per-instance placement before pulling an image. Runtime secrets cannot override release, placement or AWS credential fields. Identity equality is an application contract check; actual container IMDS/credential isolation still requires real AWS runtime verification.

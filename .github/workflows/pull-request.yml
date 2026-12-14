@@ -56,6 +56,8 @@ jobs:
           python3 scripts/test-release-manifest.py
           python3 scripts/test-floci-bootstrap.py
           python3 ansible/tests/test_config.py
+          python3 ansible/tests/test_release_contract.py
+          python3 scripts/test-aws-release-inputs.py
           python3 scripts/test-cleanup-preview.py
           python3 -m compileall -q scripts .github/scripts
           bash -n scripts/package-ansible-artifact.sh scripts/publish-ansible-artifact.sh

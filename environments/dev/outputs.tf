@@ -33,6 +33,11 @@ output "asg_name" {
   value       = module.compute.asg_name
 }
 
+output "application_environment" {
+  description = "Non-secret DeployLab runtime settings shared by ASG bootstrap and SSM deployments."
+  value       = local.application_environment
+}
+
 output "availability_zones" {
   description = "Availability zones selected for this environment's subnets."
   value       = module.vpc.availability_zones
