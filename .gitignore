@@ -7,7 +7,12 @@ crash.log
 crash.*.log
 *.auto.tfvars
 *.auto.tfvars.json
-*.tfvars sensitive.tfvars
+sensitive.tfvars
+sensitive.tfvars.json
+*.tfvars
+# Reviewed, non-secret dev defaults are intentional source; release overrides stay private.
+!/environments/dev/terraform.tfvars
+*.tfvars.json
 *.tfplan
 backend.hcl
 .terraformrc
@@ -41,3 +46,35 @@ Thumbs.db
 *.swo
 *~
 modules/**/.terraform.lock.hcl
+
+# Private generated evidence, release bundles, plans and local operator data.
+# floci/2.6.0 is reviewed upstream source, not a generated release catalog.
+/artifacts/
+/evidence/
+/releases/
+**/tfdata/
+state*.json
+remote-state*.json
+plan.json
+*.plan.json
+*.tfplan.json
+*.tfplan.txt
+*.log
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+
+# Local identities, private keys, assistant configuration and Python caches.
+.aws/
+.ssh/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+__pycache__/
+*.py[cod]
