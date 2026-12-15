@@ -41,6 +41,12 @@ jobs:
             TF_DATA_DIR="$data_dir" terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
             TF_DATA_DIR="$data_dir" terraform -chdir="$root" validate
           done
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata-environments-dev" terraform -chdir=environments/dev test -filter=tests/floci_deploylab.tftest.hcl
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata-environments-dev" terraform -chdir=environments/dev test -filter=tests/floci_suspensions.tftest.hcl
+          cp environments/dev/.terraform.lock.hcl modules/compute/.terraform.lock.hcl
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata-floci-compute" terraform -chdir=modules/compute init -backend=false -input=false -lockfile=readonly
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata-floci-compute" terraform -chdir=modules/compute test -filter=tests/floci_deploylab.tftest.hcl
+          TF_DATA_DIR="$RUNNER_TEMP/tfdata-floci-compute" terraform -chdir=modules/compute test -filter=tests/floci_suspensions.tftest.hcl
       - name: Ansible lint and syntax
         working-directory: source
         run: |
@@ -55,6 +61,12 @@ jobs:
         run: |
           python3 scripts/test-release-manifest.py
           python3 scripts/test-floci-bootstrap.py
+          python3 scripts/test-floci-deploylab.py
+          python3 scripts/test-floci-alb.py --plugin-dir "$RUNNER_TEMP/tfdata-environments-dev/providers"
+          python3 scripts/test-floci-smoke-isolation.py
+          python3 scripts/test-floci-controller.py
+          python3 scripts/test-floci-private-deploy.py
+          bash -n scripts/floci-deploylab-smoke.sh scripts/floci-deploylab-cleanup.sh
           python3 ansible/tests/test_config.py
           python3 ansible/tests/test_release_contract.py
           python3 scripts/test-aws-release-inputs.py
