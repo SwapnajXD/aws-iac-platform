@@ -124,6 +124,25 @@ class PrivateDeploymentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Private command failed'):
                     instance.cmd(['not-executed'], 'fixture')
 
+    def test_empty_missing_lock_response_preserves_fail_closed_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = deploy.Deployment(dict(endpoint='http://hermes:4566', region='ap-south-1',
+                bucket='state', key='dev.tfstate', lock_table='locks'), Path(directory))
+            with patch.object(controller, 'cmd', return_value=b''):
+                self.assertEqual(controller.api('dynamodb', 'get-item'), {})
+                with self.assertRaises(KeyError):
+                    controller.state()  # The separate checksum item must still exist.
+                with self.assertRaises(ValueError):
+                    controller.api('autoscaling', 'describe-auto-scaling-groups')
+            locked = {'Item': {'Info': {'S': 'owned by another operation'}}}
+            with patch.object(controller, 'cmd', return_value=json.dumps(locked).encode()):
+                self.assertEqual(controller.api('dynamodb', 'get-item'), locked)
+                with self.assertRaisesRegex(ValueError, 'Active Terraform backend lock'):
+                    controller.state()
+            with patch.object(deploy.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stdout=b'')):
+                with self.assertRaisesRegex(ValueError, 'Private command failed'):
+                    controller.api('dynamodb', 'get-item')
+
     def test_credentials_are_isolated(self):
         with patch.dict(deploy.os.environ, {'AWS_PROFILE':'real', 'AWS_SECRET_ACCESS_KEY':'secret', 'TF_CLI_ARGS_apply':'-lock=false', 'TF_VAR_target':'aws', 'GH_TOKEN':'github-secret'}):
             env = deploy.Deployment({}, Path('/tmp/private')).env
