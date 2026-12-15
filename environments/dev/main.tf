@@ -1,5 +1,16 @@
 locals {
-  application_environment = merge(
+  floci_deploylab_enabled = var.target == "floci" && var.floci_mode && var.floci_deploylab != null && var.environment == "dev"
+  application_environment = var.floci_deploylab == null ? local.standard_application_environment : {
+    PORT               = "8080"
+    APP_ENV            = "dev"
+    AWS_REGION         = var.aws_region
+    LOG_LEVEL          = "info"
+    ENABLE_EXPERIMENTS = "false"
+    APP_VERSION        = var.floci_deploylab.version
+    GIT_SHA            = var.floci_deploylab.source_commit
+    IMAGE_DIGEST       = split("@", var.floci_deploylab.image_digest)[1]
+  }
+  standard_application_environment = merge(
     {
       PORT               = "80"
       APP_ENV            = var.environment
@@ -40,15 +51,17 @@ module "vpc" {
 }
 
 module "security" {
-  source               = "../../modules/security"
-  name                 = "${var.project_name}-${var.environment}"
-  vpc_id               = module.vpc.vpc_id
-  vpc_cidr             = var.vpc_cidr
-  app_port             = var.app_port
-  allowed_client_cidrs = var.allowed_client_cidrs
-  enable_https         = var.certificate_arn != ""
-  app_egress_cidrs     = var.app_egress_cidrs
-  tags                 = local.common_tags
+  source                  = "../../modules/security"
+  name                    = "${var.project_name}-${var.environment}"
+  vpc_id                  = module.vpc.vpc_id
+  vpc_cidr                = var.vpc_cidr
+  app_port                = var.app_port
+  allowed_client_cidrs    = var.allowed_client_cidrs
+  enable_https            = var.certificate_arn != ""
+  app_egress_cidrs        = var.app_egress_cidrs
+  floci_deploylab_enabled = local.floci_deploylab_enabled
+  floci_alb_source_cidr   = local.floci_deploylab_enabled ? var.floci_alb_source_cidr : ""
+  tags                    = local.common_tags
 }
 
 module "iam" {
@@ -96,8 +109,11 @@ module "compute" {
   environment               = var.environment
   aws_region                = var.aws_region
   instance_type             = var.instance_type
-  ami_id                    = var.ami_id
+  ami_id                    = var.floci_deploylab == null ? var.ami_id : var.floci_deploylab.ami_id
   floci_mode                = var.floci_mode
+  floci_suspended_processes = var.floci_suspended_processes
+  floci_deploylab           = var.floci_deploylab
+  floci_guest_verified      = var.floci_unprivileged_guests_confirmed
   app_image                 = var.app_image
   release_source_commit     = var.release_source_commit
   ecr_registry              = var.ecr_registry
@@ -110,7 +126,7 @@ module "compute" {
   desired_capacity          = var.desired_capacity
   max_size                  = var.max_size
   health_check_grace_period = var.health_check_grace_period
-  instance_profile_name     = module.iam.instance_profile_name
+  instance_profile_name     = var.floci_deploylab == null ? module.iam.instance_profile_name : null
   security_group_id         = module.security.app_security_group_id
   private_subnet_ids        = module.vpc.private_subnet_ids
   blue_target_group_arn     = module.alb.blue_target_group_arn

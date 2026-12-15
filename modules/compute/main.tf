@@ -25,8 +25,11 @@ resource "aws_launch_template" "this" {
   monitoring {
     enabled = var.detailed_monitoring
   }
-  iam_instance_profile {
-    name = var.instance_profile_name
+  dynamic "iam_instance_profile" {
+    for_each = var.floci_deploylab == null ? [1] : []
+    content {
+      name = var.instance_profile_name
+    }
   }
   network_interfaces {
     device_index                = 0
@@ -47,7 +50,9 @@ resource "aws_launch_template" "this" {
       delete_on_termination = true
     }
   }
-  user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
+  user_data = var.floci_deploylab != null ? base64encode(templatefile("${path.module}/floci_deploylab.py.tftpl", {
+    release_b64 = base64encode(jsonencode(merge({ for key, value in var.floci_deploylab : key => value if key != "ami_id" }, { region = var.aws_region })))
+    })) : base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
     app_image                 = var.app_image
     release_source_commit     = var.release_source_commit
     app_port                  = var.app_port
@@ -102,6 +107,8 @@ resource "aws_autoscaling_group" "this" {
     "GroupTotalInstances"
   ]
   force_delete = false
+  # Explicit Floci maintenance input prevents an update from implicitly resuming a paused ASG.
+  suspended_processes = var.floci_suspended_processes
   launch_template {
     id      = aws_launch_template.this.id
     version = aws_launch_template.this.latest_version
