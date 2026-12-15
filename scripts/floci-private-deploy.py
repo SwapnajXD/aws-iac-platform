@@ -153,8 +153,13 @@ class Deployment:
         return json.loads(result.stdout) if json_result else result.stdout
 
     def api(self, service, operation, *args):
-        return self.cmd(['aws', '--endpoint-url', self.c['endpoint'], '--region', self.c['region'], service,
-                         operation, *args, '--output', 'json'], operation, True)
+        raw = self.cmd(['aws', '--endpoint-url', self.c['endpoint'], '--region', self.c['region'], service,
+                        operation, *args, '--output', 'json'], operation)
+        # AWS CLI suppresses the empty object returned when a DynamoDB item is absent.
+        # cmd already requires exit 0; malformed/empty responses for other APIs still fail.
+        if service == 'dynamodb' and operation == 'get-item' and not raw.strip():
+            return {}
+        return json.loads(raw)
 
     def tf(self, *args, name='terraform', json_result=False):
         return self.cmd(['terraform', '-chdir='+str(ROOT/'environments/dev'), *args], name, json_result)
