@@ -1,0 +1,121 @@
+#!/usr/local/bin/python
+"""Floci-only non-root startup. AWS uses the separate canonical Ansible bootstrap."""
+import base64
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+
+RELEASE = json.loads(base64.b64decode('${release_b64}', validate=True))
+
+
+def child_environment(release):
+    if os.getuid() != 10001 or os.getgid() != 10001:
+        raise ValueError('DeployLab must remain UID/GID 10001')
+    status = Path('/proc/self/status').read_text()
+    if int(re.search(r'^CapEff:\s*([0-9a-f]+)$', status, re.M)[1], 16):
+        raise ValueError('Application startup must have no effective capabilities')
+    if set(release) != {'image_digest', 'source_commit', 'version', 'build_time', 'architecture', 'image_id', 'region'}:
+        raise ValueError('Invalid release payload')
+    if not re.fullmatch(r'ghcr\.io/swapnajxd/deploylab@sha256:[0-9a-f]{64}', release['image_digest']):
+        raise ValueError('Invalid GHCR digest')
+    if not re.fullmatch(r'[0-9a-f]{40}', release['source_commit']) or release['version'] != 'v0.0.0-sha.' + release['source_commit']:
+        raise ValueError('Invalid release commit/version')
+    if not re.fullmatch(r'[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+', release['region']) or release['architecture'] != 'amd64':
+        raise ValueError('Unsupported release region/architecture')
+    env = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/tmp', 'TMPDIR': '/dev/shm',
+           'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONUNBUFFERED': '1',
+           'PORT': '8080', 'APP_ENV': 'dev', 'LOG_LEVEL': 'info', 'ENABLE_EXPERIMENTS': 'false',
+           'AWS_REGION': release['region'], 'IMAGE_DIGEST': release['image_digest'].split('@')[1]}
+    for field, key in [('version', 'APP_VERSION'), ('source_commit', 'GIT_SHA'), ('build_time', 'BUILD_TIME')]:
+        if not release[field] or os.environ.get(key) != release[field]:
+            raise ValueError('Baked release metadata mismatch: ' + key)
+        env[key] = os.environ[key]
+    # This is Floci's actual assigned ID, never a constructed AWS identity. AZ is not invented.
+    identity = os.environ.get('AWS_EC2_INSTANCE_ID', '')
+    if identity:
+        if not re.fullmatch(r'i-(?:[0-9a-f]{8}|[0-9a-f]{17})', identity):
+            raise ValueError('Malformed emulator-assigned instance ID')
+        env['EC2_INSTANCE_ID'] = identity
+    # Explicit allowlist excludes inherited credentials, endpoints, proxies, secrets and Python hooks.
+    return env
+
+
+def probe(release):
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    for path in ('/', '/healthz', '/readyz'):
+        with opener.open('http://127.0.0.1:8080' + path, timeout=2) as response:
+            if response.status != 200:
+                raise ValueError('DeployLab is not ready')
+    with opener.open('http://127.0.0.1:8080/version', timeout=2) as response:
+        version = json.loads(response.read(8192))
+    expected = {'version': release['version'], 'gitSha': release['source_commit'],
+                'imageDigest': release['image_digest'].split('@')[1], 'environment': 'dev'}
+    if any(version.get(key) != value for key, value in expected.items()):
+        raise ValueError('Running release differs from the selected release')
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError('Unexpected health redirect')
+
+
+def start(release, directory=Path('/tmp/deploylab')):
+    env = child_environment(release)
+    directory.mkdir(mode=0o700, exist_ok=True)
+    info = directory.lstat()
+    if directory.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError('Unsafe runtime directory')
+    with open(directory / 'lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state_path = directory / 'process.json'
+        if state_path.exists():
+            state = json.loads(state_path.read_text())
+            if state['release'] != release:
+                raise ValueError('Replace the instance to change its immutable release')
+            pid = state['pid']
+            if type(pid) is not int or pid <= 1:
+                raise ValueError('Unsafe process state')
+            proc = Path('/proc') / str(pid)
+            if proc.exists():
+                if proc.stat().st_uid != os.getuid() or b'\x00-m\x00deploylab\x00' not in (proc / 'cmdline').read_bytes():
+                    raise ValueError('Stored PID does not identify DeployLab')
+                probe(release)
+                print('DeployLab already healthy; no process replacement')
+                return
+        with open(directory / 'application.log', 'ab', buffering=0) as output:
+            process = subprocess.Popen([sys.executable, '-m', 'deploylab'], cwd='/app', env=env,
+                                       stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                       close_fds=True, start_new_session=True)
+        try:
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise ValueError('DeployLab exited before readiness')
+                try:
+                    probe(release)
+                    break
+                except (OSError, ValueError):
+                    time.sleep(1)
+            else:
+                raise ValueError('DeployLab readiness deadline exceeded')
+            state_path.write_text(json.dumps({'pid': process.pid, 'release': release}, sort_keys=True))
+        except BaseException:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+            raise
+        print('DeployLab healthy on 8080; PID 1 remains Floci tail (not a supervisor)')
+
+
+if __name__ == '__main__':
+    start(RELEASE)

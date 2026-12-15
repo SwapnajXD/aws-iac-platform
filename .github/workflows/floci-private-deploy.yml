@@ -1,0 +1,142 @@
+---
+name: Optional Enterprise private Floci deployment
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Existing qualified release alias in the private controller registry (deployment or rollback)
+        type: string
+        required: true
+      ci_run:
+        description: Successful hosted main-push CI run for this exact source commit
+        type: string
+        required: true
+      authorize_maintenance:
+        description: Authorize ASG suspension for planning; review and separate approval precede apply
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: persistent-floci-dev-deployment
+  cancel-in-progress: false
+jobs:
+  plan:
+    permissions:
+      contents: read
+      actions: read
+    if: github.ref == 'refs/heads/main' && inputs.authorize_maintenance
+    runs-on:
+      group: floci-trusted
+      labels: floci-private
+    timeout-minutes: 15
+    outputs:
+      plan_sha256: ${{ steps.plan.outputs.plan_sha256 }}
+    env:
+      PRIVATE_CONFIG: ${{ vars.FLOCI_PRIVATE_CONFIG }}
+      RELEASE: ${{ inputs.release }}
+      CI_RUN: ${{ inputs.ci_run }}
+      RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require protected independent deployment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = 'https://api.github.com/repos/' + os.environ['REPOSITORY'] + '/environments/floci-dev-deploy'
+          request = urllib.request.Request(url, headers={'Authorization': 'Bearer '+os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'})
+          with urllib.request.urlopen(request, timeout=15) as response:
+              environment = json.load(response)
+          rules = environment.get('protection_rules', [])
+          if not any(r['type']=='required_reviewers' and r.get('reviewers') and r.get('prevent_self_review') for r in rules):
+              raise SystemExit('Independent required reviewers must be configured')
+          if not (environment.get('deployment_branch_policy') or {}).get('protected_branches'):
+              raise SystemExit('Environment must restrict deployment to protected branches')
+          PY
+      - name: Checkout reviewed main commit without executing PR code
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          git init source
+          cd source
+          git config --local remote.origin.url "https://github.com/${REPOSITORY}.git"
+          git -c "http.extraHeader=Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth=1 origin "$COMMIT"
+          git checkout --detach FETCH_HEAD
+      - name: Create private locked saved plan retaining maintenance suspensions
+        id: plan
+        run: |
+          python3 source/scripts/floci-private-deploy.py plan --config "$PRIVATE_CONFIG" --run "$RUN_ID" --release "$RELEASE" --ci-run "$CI_RUN" --authorize-maintenance > plan-summary.json
+          python3 - <<'PY'
+          import json, os
+          report = json.load(open('plan-summary.json'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('plan_sha256='+report['plan_sha256']+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              out.write('Review private saved plan before approval. SHA256: `'+report['plan_sha256']+'`\n\n')
+              out.write(json.dumps(report['counts'])+'\n\nPlan expires in 30 minutes. ASG suspensions remain retained.\n')
+          PY
+  apply:
+    permissions:
+      contents: read
+      actions: read
+    needs: plan
+    if: github.ref == 'refs/heads/main'
+    environment: floci-dev-deploy
+    runs-on:
+      group: floci-trusted
+      labels: floci-private
+    timeout-minutes: 15
+    env:
+      PRIVATE_CONFIG: ${{ vars.FLOCI_PRIVATE_CONFIG }}
+      RELEASE: ${{ inputs.release }}
+      RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      GH_TOKEN: ${{ github.token }}
+      APPROVED_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
+    steps:
+      - name: Checkout the same reviewed commit
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          git init source
+          cd source
+          git config --local remote.origin.url "https://github.com/${REPOSITORY}.git"
+          git -c "http.extraHeader=Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth=1 origin "$COMMIT"
+          git checkout --detach FETCH_HEAD
+      - name: Apply exact approved plan and verify numeric template before resumption
+        run: python3 source/scripts/floci-private-deploy.py apply --config "$PRIVATE_CONFIG" --run "$RUN_ID" --release "$RELEASE" --approved-sha256 "$APPROVED_SHA256"
+  verify:
+    needs: apply
+    if: github.ref == 'refs/heads/main'
+    runs-on:
+      group: floci-trusted
+      labels: floci-private
+    timeout-minutes: 10
+    env:
+      PRIVATE_CONFIG: ${{ vars.FLOCI_PRIVATE_CONFIG }}
+      RELEASE: ${{ inputs.release }}
+      RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout the same reviewed commit
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          git init source
+          cd source
+          git config --local remote.origin.url "https://github.com/${REPOSITORY}.git"
+          git -c "http.extraHeader=Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" fetch --depth=1 origin "$COMMIT"
+          git checkout --detach FETCH_HEAD
+      - name: Verify ASG reconciliation, sanitized acceptance and empty maintenance convergence
+        run: python3 source/scripts/floci-private-deploy.py verify --config "$PRIVATE_CONFIG" --run "$RUN_ID" --release "$RELEASE"

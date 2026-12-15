@@ -1,0 +1,4 @@
+---
+floci_verify_read_only_ssh_authorized: false
+floci_verify_ssh_config_file: ""
+floci_verify_environment: dev

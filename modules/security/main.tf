@@ -31,13 +31,25 @@ resource "aws_security_group" "app" {
   description = "Application ingress only from the ALB security group."
   vpc_id      = var.vpc_id
   #checkov:skip=CKV2_AWS_5: This security group is attached to the launch template through the module.app_security_group_id input; Checkov does not trace that module output edge.
-  #checkov:skip=CKV_AWS_382: Configurable outbound access supports OS packages, registries, and application dependencies; ingress remains restricted to the ALB security group.
+  #checkov:skip=CKV_AWS_382: Configurable outbound access supports OS packages, registries, and application dependencies; AWS ingress remains ALB-SG-only; the opt-in Floci exception below is one private /32.
   ingress {
     description     = "Application traffic from ALB"
     from_port       = var.app_port
     to_port         = var.app_port
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
+  }
+  # Floci's ALB proxy/health checks originate from its process, not an ALB ENI.
+  # Keep the AWS ALB-SG ingress above; this one-host exception is emulator-only.
+  dynamic "ingress" {
+    for_each = var.floci_deploylab_enabled ? [var.floci_alb_source_cidr] : []
+    content {
+      description = "Floci DeployLab proxy and health checks"
+      from_port   = 8080
+      to_port     = 8080
+      protocol    = "tcp"
+      cidr_blocks = [ingress.value]
+    }
   }
   egress {
     description = "Outbound traffic for updates and application dependencies"

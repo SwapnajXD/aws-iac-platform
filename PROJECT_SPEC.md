@@ -116,5 +116,29 @@ Run local fmt/validate/lint/tests before cloud work; use Terraform test with moc
 7. Demonstration: verified provision/change/failure/recovery/teardown/recreate evidence.
 8. Optional advanced: ASG automatic bootstrap, blue/green via separate target groups and controlled listener switch, automated health-based rollback, additional environments, cost estimation in PRs. Implement only after core works. Blue/green must account for duplicate capacity costs and data compatibility.
 
+### Milestone checklist — 2026-12-16 closeout
+
+This checklist tracks the bounded Floci submilestone without closing the full definition of done or substituting emulator results for real AWS acceptance. Details: [status](docs/STATUS.md) and [sanitized acceptance](docs/floci-acceptance.md).
+
+- [x] Milestones 0–3 local implementation/validation and persistent Floci infrastructure/ASG/ALB acceptance.
+- [x] Milestone 4 immutable native Floci guest deployment and real application release/runtime identity through the ALB; canonical AWS Ansible/SSM execution is a separate open gate.
+- [x] Milestone 7 persistent infrastructure, reviewed A → B → original A deployment/rollback and strict Terraform convergence submilestone. Both application transitions passed the 300-second recovery budget.
+- [x] Milestone 4 Floci controller-only read-only verification accepted; this does not prove guest configuration idempotence.
+- [ ] Mandatory real AWS host configuration/SSM/Docker runtime and second-run idempotence acceptance.
+- [ ] Milestone 5 trusted private Floci CI/CD runtime, current-source hosted checks, external protected-environment/OIDC/publication acceptance.
+- [ ] Milestone 6 runtime log/monitoring/failure detection and catalog-maintenance budget remediation: measured 457.1s against 300s, a breach.
+- [ ] Milestone 7 remaining failed-deployment/recovery, fresh/disposable lifecycle and separately authorized cleanup/teardown/recreate evidence.
+- [ ] Mandatory final real AWS deployment, state/IAM/identity/SSM/ECR/observability/cost/recovery acceptance once account access is available.
+- [ ] Milestone 8 advanced blue/green, HA and automatic rollback: deferred, not implied by successful standard ASG release replacement.
+
 ## 15. Documentation and definition of done
 README with objective, architecture, prerequisites, setup order, workflows, deployment and teardown. Include architecture/network diagrams, module inputs/outputs, environment matrix, IAM trust/permissions, state bootstrap and recovery, cost estimates with date/region, ADRs, troubleshooting, incident/rollback and cleanup runbooks, evidence directory and limitations. Provide example tfvars and inventory without secrets. Reproducible from clean checkout with documented external prerequisites; actual infrastructure and app verified; repeatable changes; no unexpected drift; alerts tested; cleanup verified; no credentials tracked. Final positioning: AWS Infrastructure as Code & Deployment Automation.
+
+### Floci controller verification acceptance (2026-12-16)
+
+- [x] Controller-only Ansible read-only ASG/AMI/immutable release/target-health and five-endpoint actual ALB verification; bounded host-sanitized logs and machine-readable failure results. One live run: changed=0, failed=0.
+- [x] Wire all 11 mocked suspension-control tests into credential-free PR CI; focused local tests passed. Hosted execution pending.
+- [ ] Canonical real AWS SSM/bootstrap/configuration idempotence, durable logs/alerts and private trusted deployment CI remain separate acceptance gates.
+
+- [x] Implement minimal trusted private Floci plan/approval/exact apply/verification automation and offline failure guards (2026-12-16).
+- [ ] Accept that automation live after exact reviewed-source hosted CI, Artemis private registry and explicit local operator plan-hash authorization; existing manual A → B → A evidence is not a workflow runtime result.

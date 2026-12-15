@@ -7,7 +7,7 @@ vpc_cidr                = "10.20.0.0/16"
 flow_log_retention_days = 7
 app_port                = 8080
 # Floci catalog AMI; for AWS, set an approved AMI ID or empty to use the documented SSM default.
-ami_id                    = "ami-0abcdef1234567893"
+ami_id                    = "ami-0abcdef1234567891"
 floci_mode                = true
 nat_strategy              = "single"
 enable_flow_logs          = true

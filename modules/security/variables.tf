@@ -61,3 +61,37 @@ variable "tags" {
     error_message = "tags must include Project, Environment, and ManagedBy = terraform."
   }
 }
+
+variable "floci_deploylab_enabled" {
+  description = "Enable the private Floci-process ingress adapter only for dev Floci DeployLab; callers must derive this from the explicit deployment target and release selection."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "floci_alb_source_cidr" {
+  description = "Persistent Floci control-plane helper-network address as one canonical RFC1918 IPv4 /32; empty when the DeployLab adapter is disabled. Select after network inventory."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition = var.floci_alb_source_cidr == "" ? true : try(
+      cidrnetmask(var.floci_alb_source_cidr) == "255.255.255.255" &&
+      var.floci_alb_source_cidr == "${cidrhost(var.floci_alb_source_cidr, 0)}/32" &&
+      (
+        startswith(cidrhost(var.floci_alb_source_cidr, 0), "10.") ||
+        startswith(cidrhost(var.floci_alb_source_cidr, 0), "192.168.") ||
+        (split(".", cidrhost(var.floci_alb_source_cidr, 0))[0] == "172" &&
+          tonumber(split(".", cidrhost(var.floci_alb_source_cidr, 0))[1]) >= 16 &&
+        tonumber(split(".", cidrhost(var.floci_alb_source_cidr, 0))[1]) <= 31)
+      ),
+    false)
+    error_message = "floci_alb_source_cidr must be empty or one canonical private RFC1918 IPv4 /32; public, subnet, IPv6, list and malformed values are rejected."
+  }
+  validation {
+    condition = var.floci_deploylab_enabled ? try(
+      var.floci_alb_source_cidr != "" && var.app_port == 8080 && var.tags["Environment"] == "dev",
+    false) : var.floci_alb_source_cidr == ""
+    error_message = "Floci proxy ingress requires an enabled dev DeployLab adapter on 8080 with a /32 source; disabled adapters must leave the source empty."
+  }
+}
