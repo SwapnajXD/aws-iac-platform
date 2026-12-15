@@ -1,0 +1,8 @@
+---
+- name: Verify persistent Floci DeployLab from the controller
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  roles:
+    - floci_verify

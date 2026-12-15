@@ -1,0 +1,61 @@
+---
+- name: Require explicit Floci verification inputs and read-only SSH authorization
+  ansible.builtin.assert:
+    that:
+      - floci_verify_read_only_ssh_authorized | bool
+      - floci_endpoint is defined
+      - floci_region is defined
+      - floci_asg_name is defined
+      - floci_alb_name is defined
+      - floci_controller_container is defined
+      - floci_alb_connect_ip is defined
+      - floci_ssh_host is defined
+      - floci_release_file is defined
+      - floci_image_manifest_file is defined
+      - floci_acceptance_directory is defined
+    fail_msg: Explicit Floci inputs and read-only controller SSH authorization are required.
+
+- name: Verify immutable release, ASG, actual ALB and bounded private diagnostics
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../../scripts/verify-floci-controller.py"
+      - --endpoint
+      - "{{ floci_endpoint }}"
+      - --region
+      - "{{ floci_region }}"
+      - --environment
+      - "{{ floci_verify_environment }}"
+      - --asg
+      - "{{ floci_asg_name }}"
+      - --alb
+      - "{{ floci_alb_name }}"
+      - --controller
+      - "{{ floci_controller_container }}"
+      - --alb-connect-ip
+      - "{{ floci_alb_connect_ip }}"
+      - --ssh-host
+      - "{{ floci_ssh_host }}"
+      - --ssh-config
+      - "{{ floci_verify_ssh_config_file }}"
+      - --release
+      - "{{ floci_release_file }}"
+      - --image-manifest
+      - "{{ floci_image_manifest_file }}"
+      - --output-dir
+      - "{{ floci_acceptance_directory }}"
+      - --authorize-read-only-ssh
+  register: floci_verify_result
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Fail when controller verification or diagnostics are incomplete
+  ansible.builtin.fail:
+    msg: "Floci verification failed (verifier exit {{ floci_verify_result.rc }}); inspect the private acceptance.json."
+  when: floci_verify_result.rc != 0
+
+- name: Report successful controller verification
+  ansible.builtin.debug:
+    msg: Floci release, ASG, ALB, security and sanitized diagnostics verification passed; no deployment changes.
