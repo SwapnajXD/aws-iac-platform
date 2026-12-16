@@ -1,6 +1,6 @@
 # Trusted private Floci deployment
 
-Implementation: [manual workflow](../.github/workflows/floci-private-deploy.yml) and [controller driver](../scripts/floci-private-deploy.py). This revision is locally tested, **not live accepted**. The accepted A/template v6/state serial 10 baseline is unchanged. AWS workflows and hosted PR checks retain their existing behavior; PR CI runs only offline negative tests for this driver.
+Implementation: [manual workflow](../.github/workflows/floci-private-deploy.yml) and [controller driver](../scripts/floci-private-deploy.py). **Artemis controller CI/CD is live accepted** on exact source `168179ec436506bdabf51eebb7bcc04068424936`, hosted CI [49804051179](https://github.com/SwapnajXD/aws-iac-platform/actions/runs/49804051179). Final A: template v8, state serial 12, convergence 0/0/0, all nine processes resumed and lease cleared. Hosted GitHub executes credential-free CI; Artemis executes CD. The optional protected Actions deployment has not been live accepted. See [transition results and boundaries](floci-acceptance.md#accepted-artemis-cicd-transitions-2026-12-16).
 
 For Artemis fish, use the [final publication, exact-main-CI, private configuration and A → B → A commands](floci-publication-plan.md#final-fish-compatible-artemis-commands). The Bash examples below describe the same driver stages and must not be pasted into fish.
 
@@ -51,9 +51,11 @@ For Artemis, a filesystem lock serializes each stage, while `active.json` preven
 
 Raw logs/state/plans stay private. `acceptance/acceptance.json` contains bounded sanitized application diagnostics; `failure-sanitized.json` contains at most five known activity/refresh statuses per category, four member/target states, recognized suspension names and an availability marker. Raw exceptions/command output are withheld from controller console/workflow logs. `operator-authorization.private.json` records the supplied plan hash, source SHA, CI run/attempt and timestamp, explicitly without an independent-review claim. Failures return nonzero, leave a phase marker, and do not automatically resume, retry apply, refresh, rollback, terminate or remove the lease. Diagnose activities/refresh/target health and actual process state before a separately approved recovery. If apply completed but a later gate failed, never rerun apply blindly. Expired/abandoned maintenance requires explicit operator verification of the current release, backend locks and suspension state before controlled resumption/lease archival and a new run.
 
-The 300-second deadline starts before resumption and includes any delay before verification. Functional success and a deadline breach are recorded separately; a breach still fails the workflow. This initial driver does **not** sample ALB outage duration and cannot replace the earlier measured 10-second rollout evidence or claim a new outage bound. Tail PID 1, emulator IMDS/network enforcement and AWS security differences remain unchanged. Durable monitoring/alerting is still separate work.
+The 300-second deadline starts before resumption and includes any delay before verification. Functional success and a deadline breach are recorded separately; a breach still fails the workflow. The driver does **not** sample ALB outage duration. Live acceptance used a separate bounded private ALB readiness sampler, started before apply, and retained its raw samples separately; measured results are in the acceptance record. Tail PID 1, emulator IMDS/network enforcement and AWS security differences remain unchanged. Durable monitoring/alerting is still separate work.
 
 ## Shortest Artemis A → B → A acceptance (future authorization required)
+
+This repeatable procedure is now accepted; each future execution still requires new maintenance and exact-plan authorizations. This documentation closeout authorizes no rerun.
 
 Publish through the reviewed PR instructions, inspect source and use the successful **post-merge main push** CI run, not the PR merge-ref run. The commands below are prepared only; no deployment is authorized by this document. On Artemis, select the exact reviewed merged SHA and CI run from genuine GitHub output:
 
@@ -108,7 +110,7 @@ python3 scripts/floci-private-deploy.py apply --config "$FLOCI_PRIVATE_CONFIG" -
 python3 scripts/floci-private-deploy.py verify --config "$FLOCI_PRIVATE_CONFIG" --run "$RUN_ID" --release "$RELEASE"
 ```
 
-Require equivalent new managed A/release/target/ALB/security/convergence checks; retain both private acceptance directories, CI binding and authorization records. Reuse existing authentic bundles/catalog mappings and isolated evidence; no qualification rerun, build, restart or catalog change. Historical 10-second transition outages are not new measurements; catalog maintenance's 457.1-second breach remains open.
+Require equivalent new managed A/release/target/ALB/security/convergence checks; retain both private acceptance directories, CI binding and authorization records. Reuse existing authentic bundles/catalog mappings and isolated evidence; no qualification rerun, build, restart or catalog change. Retain newly sampled outage evidence separately from historical results when a future run is authorized; catalog maintenance's 457.1-second breach remains open.
 
 ### Negative-path acceptance without live mutations
 
@@ -131,3 +133,50 @@ python3 scripts/test-floci-private-deploy.py \
 The separate [manual protected workflow](../.github/workflows/floci-private-deploy.yml) remains available only with an eligible organization/runner-group/private-environment arrangement. It retains main-only dispatch, explicit maintenance input, independent required reviewers with self-review prevented, protected environment, exact-plan apply and concurrency. It now also takes the successful hosted `ci_run` and revalidates it before apply with Actions read/Contents read; verify retains Contents read only. No fallback skips its environment checks.
 
 Those Enterprise/organization/manual protection prerequisites apply only to this optional path, not Artemis local deployment. If ownership ever changes, review the pinned source repository in the driver and exact runner-workflow/ref policy as part of that separately approved change. This task does not transfer the repository, register runners, configure protections or purchase entitlement. Local typed-hash authorization is never represented as independent approval, and the driver records no independent-review claim even when invoked by a separately protected workflow.
+
+## Accepted fixes and failure recovery
+
+The controller's successful-empty-response handling for ASG suspend/resume is live accepted on both legs. Nonzero exits and API error envelopes fail; operations needing structured replies still require valid JSON objects. Describe-based suspension checks remain mandatory. Hosted negative-path tests establish guard behavior without mutating the persistent environment.
+
+On a failed/interrupted stage, preserve the durable maintenance lease, private plan/input/authorization records and bounded diagnostics. Determine whether apply completed, the selected numeric template/AMI, actual member/target health, suspension set, persisted state/checksum and backend lock before any action. Do not blindly rerun apply, clear locks/leases or resume processes; never reuse an expired authorization or substitute a newly generated plan. Controlled recovery/resumption or rollback requires explicit operator authorization and the documented guards. Archive a stale lease only after ownership and healthy-state/lock/suspension reconciliation; successful normal verification clears its own lease. No failure-triggered automatic rollback is claimed.
+
+Earlier Floci recovery retained existing data/backups and recovered A through the ASG; it does not prove unattended host restart recovery. Exit code 255 alone does not establish reboot or OOM. Persistent restart policy review, interruption/recovery hardening, durable observability, catalog-maintenance budget remediation, disposable lifecycle acceptance and mandatory real AWS acceptance remain open. Application tail PID 1 lifecycle and emulator IMDS/security limitations remain as documented in the [acceptance boundaries](floci-acceptance.md#security-verification-and-validation-boundaries).
+
+## Documentation closeout PR (fish)
+
+Run from the checkout containing these reviewed documentation changes. This publishes documentation only; do not stage private evidence or run deployment commands. The accepted implementation SHA/CI above remains historical evidence; the new documentation commit requires its own hosted checks.
+
+```fish
+cd ~/Documents/Projects/aws-iac-platform
+set -l repo SwapnajXD/aws-iac-platform
+set -l branch docs/close-floci-cicd
+# Inspect first; stop if unrelated changes or an existing branch need reconciliation.
+git status --short
+git diff -- README.md docs/STATUS.md docs/floci-acceptance.md docs/floci-private-cicd.md docs/publication-review.md
+git switch -c $branch; or exit 1
+git diff --check; or exit 1
+git add -- README.md docs/STATUS.md docs/floci-acceptance.md docs/floci-private-cicd.md docs/publication-review.md; or exit 1
+git diff --cached --check; or exit 1
+git diff --cached --stat
+# Confirm the staged diff contains only the five reviewed documents.
+git diff --cached
+git commit -m 'docs: close accepted Artemis Floci CI/CD milestone'; or exit 1
+git push -u origin $branch; or exit 1
+gh pr create --repo $repo --base main --head $branch --title 'docs: close accepted Artemis Floci CI/CD milestone' --body 'Record exact-source hosted CI and Artemis-executed A → B → A acceptance, authorization and recovery gates, measured outage and final convergence. Preserve operational, observability, disposable lifecycle and real AWS gaps. Validation: documentation diff, local links and sensitive-data checks only; existing private runtime evidence reused.'; or exit 1
+set -l pr (gh pr view $branch --repo $repo --json number --jq .number); or exit 1
+gh pr checks $pr --repo $repo --watch; or exit 1
+gh pr diff $pr --repo $repo
+# Stop here for source review. Merge only after reviewing the exact current PR head.
+set -l reviewed_head (gh pr view $pr --repo $repo --json headRefOid --jq .headRefOid); or exit 1
+gh pr merge $pr --repo $repo --squash --match-head-commit $reviewed_head; or exit 1
+git fetch origin main; or exit 1
+set -l main_sha (git rev-parse origin/main); or exit 1
+# Wait for the resulting main-push run to appear; select its run ID from this output.
+gh run list --repo $repo --workflow pull-request.yml --branch main --event push --commit $main_sha --json databaseId,headSha,status,conclusion,url
+read -l -P 'Main-push CI run ID for the exact SHA above: ' run_id; or exit 1
+gh run watch $run_id --repo $repo --exit-status; or exit 1
+set -l checked_sha (gh run view $run_id --repo $repo --json headSha --jq .headSha); or exit 1
+test "$checked_sha" = "$main_sha"; or exit 1
+gh run view $run_id --repo $repo --json headSha,headBranch,event,workflowName,status,conclusion,url
+# Confirm main / push / Pull request checks / completed / success; no CD dispatch.
+```

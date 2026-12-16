@@ -1,10 +1,10 @@
 # Persistent Floci infrastructure, deployment and rollback acceptance
 
-Closed on 2026-12-16 (runtime evidence recorded on 2026-12-15 UTC). This is the sanitized publication record for Floci 2.6.0, dev, region `ap-south-1`. Existing evidence was consolidated; no runtime operation or completed test was repeated for this closeout.
+Infrastructure accepted from 2026-12-15 UTC evidence; Artemis CI/CD accepted on 2026-12-16. This is the sanitized publication record for Floci 2.6.0, dev, region `ap-south-1`. Existing evidence was consolidated; no runtime operation or completed test was repeated for this closeout.
 
 ## Decision and scope
 
-**Persistent infrastructure, immutable application deployment and A → B → A rollback: accepted.** Final release A is healthy on numeric launch-template version **6**. Terraform state serial is **10**, lineage was preserved, backend checksum matches, no active lock remains, maintenance inputs are `floci_suspended_processes=[]`, and the final saved convergence plan is **0 add / 0 change / 0 destroy / 0 replace**.
+**Persistent infrastructure, immutable application deployment and A → B → A rollback: accepted.** Final release A is healthy on numeric launch-template version **8**. Terraform state serial is **12**, lineage was preserved, backend checksum matches, no active lock remains, maintenance inputs are `floci_suspended_processes=[]`, and the final saved convergence plan is **0 add / 0 change / 0 destroy / 0 replace**.
 
 **Catalog maintenance: functionally recovered, recovery-budget acceptance FAILED.** Its 457.1-second application outage exceeded the 300-second budget by 157.1 seconds. This is an open maintenance remediation item, not an application-transition result. The broader Floci project and mandatory future real AWS acceptance remain open.
 
@@ -30,7 +30,7 @@ The active combined catalog has **33 mappings**: the exact 31 bundled Floci entr
 
 The final convergence check explicitly selected the accepted A release bundle and empty maintenance input. Committed defaults preserve the Nginx fallback; always provide the intended release var-file before a future native DeployLab plan.
 
-## Application transitions and timing
+## Historical operator-run transitions (2026-12-15)
 
 | Transition | Template change | State serial | Reviewed apply | Functional recovery from resumption | Sampled ALB outage | Sampled upper bound | 300s budget |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -41,7 +41,24 @@ Functional recovery means the new ASG-managed instance was running/InService/Hea
 
 The actual ALB DNS/listener was exercised from the private controller route with the ALB Host header. HTTP 200 was required for `/`, `/healthz`, `/readyz`, `/version` and `/api/runtime`. Version, full commit, digest, baked build time and dev environment matched the selected release; runtime instance ID, region and AZ matched the actual EC2 record. No fabricated identity or guest-local HTTP substitute was accepted.
 
-Outage sampling used one-second requests to the actual ALB `/readyz`. Observed outage is first failed sample to first recovered sample; the conservative bound is last-good sample to recovered sample. Recovery timing starts at explicit ASG resumption and ends after functional verification. These are sampled measurements, not exact packet-level timings. Both application legs passed both budget comparisons, independently of functional acceptance.
+Outage sampling used one-second requests to the actual ALB `/readyz`. Observed outage is first failed sample to first recovered sample; the conservative bound is last-good sample to recovered sample. Historical recovery timing starts at explicit ASG resumption and ends after functional verification. These are sampled measurements, not exact packet-level timings. Both application legs passed both budget comparisons, independently of functional acceptance.
+
+## Accepted Artemis CI/CD transitions (2026-12-16)
+
+Credential-free **GitHub-hosted CI** passed for exact source [`168179ec436506bdabf51eebb7bcc04068424936`](https://github.com/SwapnajXD/aws-iac-platform/commit/168179ec436506bdabf51eebb7bcc04068424936), [run 49804051179](https://github.com/SwapnajXD/aws-iac-platform/actions/runs/49804051179), attempt 1. **Artemis executed CD** with the published controller against private Floci. GitHub did not execute these deployments. The optional Enterprise deployment workflow remains unvalidated.
+
+| Controller transition | Numeric template | State serial | Reviewed apply | Controller recovery | Sampled ALB outage | Sampled upper bound | 300s budget |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A → B | 6 → 7 | 10 → 11 | 0 add, 2 update, 0 delete/replace | 30.529s | 10.002s | 11.002s | PASS |
+| B → original A | 7 → 8 | 11 → 12 | 0 add, 2 update, 0 delete/replace | 27.830s | 10.002s | 11.002s | PASS |
+
+Each leg required separate explicit maintenance authorization and then authorization of its reviewed saved-plan SHA256 within its 30-minute validity window. Apply revalidated exact-source CI, release/input hashes and state freshness/locking. Both retained all nine suspensions during apply, verified the numeric template's qualified AMI/startup/no-profile/IMDS controls before resumption, and checked that all suspensions were actually cleared. Local operator authorization is not independent reviewer approval.
+
+Both replacements were ASG-managed. Previous instances terminated and old targets disappeared; new targets were healthy. Controller-only Ansible verified all five actual ALB endpoints, exact release digest/commit/build/environment, actual emulator instance/region/AZ, non-root execution, credential isolation, SG enforcement and loopback-only helpers. Final A is the original immutable release above. Managed infrastructure identities and state lineage were preserved, checksum valid, backend unlocked, convergence **0/0/0**, maintenance inputs `[]`; lease clearance occurred only after successful verification and recovery-budget checks.
+
+Controller recovery measures from the pre-resumption gate through Ansible acceptance, convergence and state checks, including controller overhead. A separate bounded private sampler queried actual ALB `/readyz` approximately once per second with a two-second request timeout, starting before apply; it used the same first-failure/first-recovery and last-good upper-bound methodology as B acceptance. All five endpoints were checked by Ansible. Sampling is not built into the published driver; raw samples and checksummed acceptance reports stay private. The measured outage excludes any zero-downtime claim.
+
+The ASG void-response fix was exercised on both legs: successful empty suspend/resume replies are accepted only for those mutation operations (plus the existing missing-item DynamoDB exception), exit status is checked first, required structured replies remain strict and actual suspension postconditions remain mandatory. Hosted offline negative-path evidence covers invalid/stale plans, failed/missing CI, invalid release evidence, absent authorization and failed verification; no new live fault injection is claimed. See [controller gates and guarded failure recovery](floci-private-cicd.md#stage-sequencing).
 
 ## Catalog maintenance result — separate budget failure
 
@@ -63,7 +80,7 @@ Graceful Floci shutdown stops running EC2 guests and persists them as stopped. S
 
 **Locally validated:** catalog determinism/preservation/collision rejection, metadata failure handling, startup rendering, dev-only input/SG/suspension guards, AWS/Nginx preservation, mock Terraform tests and affected backend-free validation. Existing evidence is reused; local validation does not prove runtime behavior.
 
-**Emulator validated:** both isolated releases; persistent Terraform infrastructure/state; catalog activation and A recovery; A → B → A managed replacement, healthy actual ALB traffic, release/runtime identity, isolation checks and strict convergence. Successful release rollback does not prove failure-triggered automatic rollback, application self-healing, CloudWatch delivery, canonical Ansible/SSM deployment or hosted Floci CI/CD.
+**Emulator validated:** both isolated releases; persistent Terraform infrastructure/state; catalog activation and A recovery; A → B → A managed replacement, healthy actual ALB traffic, release/runtime identity, isolation checks and strict convergence. Successful release rollback does not prove failure-triggered automatic rollback, application self-healing, CloudWatch delivery, canonical Ansible/SSM deployment or GitHub-executed Floci CD. Artemis controller CI/CD is accepted separately above.
 
 **Real AWS pending:** approved IAM/OIDC, ECR handoff/publication, artifact and SSM transfer buckets, S3 native locking, SSM agent/controller path, Docker/Ansible bootstrap and idempotence, IMDS/credential isolation, real ASG health/warmup/replacement, monitoring/logging/alerts, costs and cleanup. Floci uses DynamoDB locking; AWS remains on native S3 locking with Terraform >=1.10. Blue/green remains deferred.
 
