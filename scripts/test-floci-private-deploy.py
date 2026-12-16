@@ -143,6 +143,54 @@ class PrivateDeploymentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Private command failed'):
                     controller.api('dynamodb', 'get-item')
 
+    def test_empty_asg_mutations_succeed_only_after_successful_cli_exit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = deploy.Deployment(dict(endpoint='http://hermes:4566', region='ap-south-1'), Path(directory))
+            for operation in ('suspend-processes', 'resume-processes'):
+                for body in (b'', b' \n', b'{}'):
+                    with self.subTest(operation=operation, body=body), patch.object(deploy.subprocess, 'run', return_value=types.SimpleNamespace(returncode=0, stdout=body)):
+                        self.assertEqual(controller.api('autoscaling', operation), {})
+
+    def test_asg_mutations_reject_cli_errors_and_error_bodies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = deploy.Deployment(dict(endpoint='http://hermes:4566', region='ap-south-1'), Path(directory))
+            for operation in ('suspend-processes', 'resume-processes'):
+                for code in (1, 254, 255):
+                    for body in (b'', b'{}', b'{"Error":{"Code":"Denied"}}'):
+                        with self.subTest(operation=operation, code=code, body=body), patch.object(deploy.subprocess, 'run', return_value=types.SimpleNamespace(returncode=code, stdout=body)):
+                            with self.assertRaisesRegex(ValueError, 'Private command failed'):
+                                controller.api('autoscaling', operation)
+                for body in (b'not JSON', b'null', b'[]', b'{"Error":{"Code":"Denied"}}', b'{"Errors":[]}', b'{"__type":"Denied"}', b'{"Code":"Denied","Message":"omitted"}', b'{"error":"denied"}'):
+                    with self.subTest(operation=operation, body=body), patch.object(controller, 'cmd', return_value=body):
+                        with self.assertRaises(ValueError):
+                            controller.api('autoscaling', operation)
+
+    def test_structured_operations_still_require_valid_json_objects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = deploy.Deployment(dict(endpoint='http://hermes:4566', region='ap-south-1', asg='fixture'), Path(directory))
+            for service, operation in (('autoscaling','describe-auto-scaling-groups'), ('ec2','describe-instances'), ('elbv2','describe-target-health'), ('s3api','get-object'), ('ec2','terminate-instances'), ('elbv2','deregister-targets'), ('ec2','resume-processes')):
+                for body in (b'', b' \n', b'{broken', b'null', b'[]', b'"text"', b'{"Error":{"Code":"Denied"}}'):
+                    with self.subTest(service=service, operation=operation, body=body), patch.object(controller, 'cmd', return_value=body):
+                        with self.assertRaises(ValueError):
+                            controller.api(service, operation)
+            with patch.object(controller, 'cmd', return_value=b'{}'):
+                with self.assertRaises(KeyError):
+                    controller.group()  # Valid JSON does not waive the required ASG schema.
+
+    def test_suspension_postcondition_uses_actual_describe_response(self):
+        with tempfile.TemporaryDirectory() as directory:
+            controller = deploy.Deployment(dict(endpoint='http://hermes:4566', region='ap-south-1', asg='fixture'), Path(directory))
+            for actual in ([], deploy.SUSPENSIONS):
+                group = {'SuspendedProcesses':[{'ProcessName':name} for name in actual]}
+                for expected in ([], deploy.SUSPENSIONS):
+                    body = json.dumps({'AutoScalingGroups':[group]}).encode()
+                    with self.subTest(actual=actual, expected=expected), patch.object(controller, 'cmd', return_value=body):
+                        if actual==expected:
+                            self.assertEqual(controller.suspensions(expected), group)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'Unexpected ASG suspensions'):
+                                controller.suspensions(expected)
+
     def test_credentials_are_isolated(self):
         with patch.dict(deploy.os.environ, {'AWS_PROFILE':'real', 'AWS_SECRET_ACCESS_KEY':'secret', 'TF_CLI_ARGS_apply':'-lock=false', 'TF_VAR_target':'aws', 'GH_TOKEN':'github-secret'}):
             env = deploy.Deployment({}, Path('/tmp/private')).env
@@ -153,7 +201,7 @@ class PrivateDeploymentTests(unittest.TestCase):
             self.assertNotIn('GH_TOKEN', env)
 
     def test_apply_stops_without_approval_or_on_stale_state(self):
-        for case in ('approval', 'stale', 'ci', 'template', 'success'):
+        for case in ('approval', 'stale', 'ci', 'template', 'resume_mismatch', 'success'):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 base = Path(directory)
                 base.chmod(0o700)
@@ -178,6 +226,12 @@ class PrivateDeploymentTests(unittest.TestCase):
                 controller.template_gate.return_value = {'Version':'7'}
                 group = dict(AutoScalingGroupARN='asg-1', LaunchTemplate={'Version':'6'}, TargetGroupARNs=['tg-1'], DesiredCapacity=1, MinSize=1, MaxSize=2, VPCZoneIdentifier='subnet', Instances=[{'InstanceId':'i-1'}])
                 controller.suspensions.return_value = group
+                if case=='resume_mismatch':
+                    def mismatched_resume(expected):
+                        if not expected:
+                            raise ValueError('Unexpected ASG suspensions')
+                        return group
+                    controller.suspensions.side_effect = mismatched_resume
                 controller.tf.return_value = {'terraform_version':'pinned'}
                 meta.update(asg=deploy.asg_identity(group), terraform_version='pinned', checkout=str(deploy.ROOT), ci={'run_id':1})
                 deploy.write(run/'metadata.private.json', meta)
@@ -199,8 +253,10 @@ class PrivateDeploymentTests(unittest.TestCase):
                 if case in ('approval','stale','ci'):
                     controller.tf.assert_not_called()
                 if case!='success':
-                    self.assertFalse(any(call.args[1:2] == ('resume-processes',) for call in controller.api.call_args_list))
+                    resumed = any(call.args[1:2] == ('resume-processes',) for call in controller.api.call_args_list)
+                    self.assertEqual(resumed, case=='resume_mismatch')
                     self.assertTrue((base/'active.json').exists())
+                    self.assertFalse((run/'applied.private.json').exists())
                 else:
                     calls = [call[0] for call in controller.method_calls]
                     self.assertLess(calls.index('tf'), calls.index('template_gate'))

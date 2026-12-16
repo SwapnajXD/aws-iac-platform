@@ -155,11 +155,19 @@ class Deployment:
     def api(self, service, operation, *args):
         raw = self.cmd(['aws', '--endpoint-url', self.c['endpoint'], '--region', self.c['region'], service,
                         operation, *args, '--output', 'json'], operation)
-        # AWS CLI suppresses the empty object returned when a DynamoDB item is absent.
-        # cmd already requires exit 0; malformed/empty responses for other APIs still fail.
-        if service == 'dynamodb' and operation == 'get-item' and not raw.strip():
+        # cmd requires exit 0 before parsing. Only these operations permit no body:
+        # a missing DynamoDB item, and the two ASG process mutations with void output.
+        if not raw.strip():
+            require((service, operation) in {
+                ('dynamodb', 'get-item'), ('autoscaling', 'suspend-processes'),
+                ('autoscaling', 'resume-processes'),
+            }, 'Empty structured API response: ' + operation)
             return {}
-        return json.loads(raw)
+        response = json.loads(raw)
+        require(isinstance(response, dict), 'Expected API JSON object: ' + operation)
+        require(not (response.keys() & {'Error', 'Errors', '__type', 'error', 'errors'})
+                and not {'Code', 'Message'} <= response.keys(), 'API error response: ' + operation)
+        return response
 
     def tf(self, *args, name='terraform', json_result=False):
         return self.cmd(['terraform', '-chdir='+str(ROOT/'environments/dev'), *args], name, json_result)
