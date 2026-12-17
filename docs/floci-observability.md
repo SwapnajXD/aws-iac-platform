@@ -1,6 +1,18 @@
 # Private Floci observability
 
-Locally implemented; **not activated or live accepted**. Existing CI/CD A → B → A acceptance remains closed on source `168179ec436506bdabf51eebb7bcc04068424936`; documentation main `f9003792252ec13d85b8ff37851fa92bda8a5262` passed hosted CI 49821172303. No release/deployment/rollback test needs repeating for this implementation. AWS CloudWatch acceptance remains separate.
+**Application metrics/logs and dashboard ingestion are live accepted; production alert enablement is pending.** Observability source `10a0963f5d8c4d8606fbc9759c68e02357b6dd4f` passed hosted CI 50049278059. Existing CI/CD A → B → A acceptance remains closed; no release/deployment/rollback test needs repeating. AWS CloudWatch acceptance remains separate.
+
+## Live acceptance and remaining alert gate — 2026-12-17
+
+The additive Hermes collector and Athena monitoring integrations are active. Existing acceptance verifies all five collector components are fresh/successful, actual single-instance ALB application metrics, sanitized application records in Loki, all eight original Prometheus targets, and ten dashboard data queries. Athena's authenticated post-recovery checks passed, including persistent firewall configuration and Grafana routing. Release A recovery passed the existing Ansible/security and five-endpoint verification; template v8, serial 12, checksum/unlocked backend and convergence 0/0/0 were preserved. Start-to-completed recovery acceptance took 93.0 seconds; this is not a sampled outage measurement.
+
+The operator confirmed actual Telegram firing at **21:31 IST** and resolution at **21:36 IST** on 2026-12-17 for the isolated synthetic test. Notification delivery is accepted on that explicit operator evidence. The original helper exited **FAIL** because its exact confirmation prompt received `yes`; its guarded error cleanup set the synthetic query to zero. Do not rewrite that failure as an original successful run. Live resolved-state verification and ownership-guarded deletion of the retained test rule remain pending authenticated execution.
+
+**Production alert enablement remains pending publication and exact-main hosted CI.** The approved local correction to `floci-deployment-overdue` replaces filtering comparisons with boolean comparisons multiplied together. Real Prometheus query checks passed six cases: healthy idle **0**, active within deadline **0**, overdue active **1**, and missing active/deadline/both telemetry **empty**. `noDataState: NoData` and `execErrState: Error` remain unchanged; there is no unconditional zero fallback. The other ten rules and receiver settings are unchanged. `scripts/test-floci-overdue-expression.py` runs only these constant-input GET queries against an explicitly selected private Prometheus endpoint; it creates no metrics or alerts and is not a hosted offline test.
+
+Keep all eleven live rules paused. After selective publication and successful CI for the exact resulting main SHA, review only the corrected rule while retaining `isPaused: true`, preserve before/after receipts, and confirm healthy evaluation before separately authorized enablement. The owned synthetic-rule cleanup is still awaiting authenticated verification. No corrected live definition, production enablement or full observability closure is claimed.
+
+Collector memory measured 63.2 MiB against a 256 MiB limit; a ten-second sample used 21.5% of one CPU core against a 25% cap. Longer resource/retention soak, restart/boot readiness hardening, genuine controller-event delivery, startup adapter telemetry, application log rotation/terminal-write limits, and real AWS CloudWatch acceptance remain open. No application failure experiment or synthetic retest was performed.
 
 ## Topology and trust
 
