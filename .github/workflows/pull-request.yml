@@ -65,6 +65,7 @@ jobs:
           python3 scripts/test-floci-alb.py --plugin-dir "$RUNNER_TEMP/tfdata-environments-dev/providers"
           python3 scripts/test-floci-smoke-isolation.py
           python3 scripts/test-floci-controller.py
+          python3 scripts/test-floci-observability.py
           python3 scripts/test-floci-private-deploy.py
           bash -n scripts/floci-deploylab-smoke.sh scripts/floci-deploylab-cleanup.sh
           python3 ansible/tests/test_config.py

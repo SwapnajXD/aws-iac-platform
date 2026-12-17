@@ -1,0 +1,17 @@
+{
+  "target": "floci",
+  "single_instance": true,
+  "endpoint": null,
+  "region": "ap-south-1",
+  "asg": null,
+  "alb": null,
+  "controller": null,
+  "alb_connect_ip": null,
+  "bind_address": null,
+  "bind_port": null,
+  "state_directory": "/var/lib/floci-observability",
+  "event_inbox": "/var/lib/floci-events",
+  "interval": 15,
+  "max_age": 60,
+  "spool_bytes": 33554432
+}

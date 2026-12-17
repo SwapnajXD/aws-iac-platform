@@ -14,6 +14,8 @@ import sys
 import time
 import types
 
+from floci_controller_events import record as observer_event
+
 ROOT = Path(__file__).resolve().parents[1]
 SUSPENSIONS = sorted('Launch Terminate AddToLoadBalancer AlarmNotification AZRebalance HealthCheck InstanceRefresh ReplaceUnhealthy ScheduledActions'.split())
 CI_REPOSITORY = 'SwapnajXD/aws-iac-platform'
@@ -314,6 +316,9 @@ def execute(args):
                 verify_hosted_ci(commit, meta['ci']['run_id'], meta['ci'])
         deploy = Deployment(config, directory)
         try:
+            if args.stage != 'verify':
+                observer_event(config, args.run, args.release, commit, args.stage, 'started',
+                               deadline=time.time() + (1800 if args.stage == 'plan' else 900))
             if args.stage == 'plan':
                 deploy.initialize()
                 state = deploy.state()
@@ -352,6 +357,7 @@ def execute(args):
                             files={name: sha(directory/name) for name in ('template.private.json', 'deployment.private.tfvars.json', 'backend.private.json', 'tfdata/terraform.tfstate')})
                 write(directory/'metadata.private.json', meta)
                 write(directory/'review-sanitized.json', dict(summary, plan_sha256=meta['plan_sha256'], expires=meta['expires'], release_digest=release['image_digest']))
+                observer_event(config, args.run, args.release, commit, 'plan', 'planned', deadline=meta['expires'])
                 print(json.dumps({'plan_sha256': meta['plan_sha256'], 'counts': summary}))
             elif args.stage == 'apply':
                 meta = read(directory/'metadata.private.json')
@@ -374,6 +380,8 @@ def execute(args):
                 deploy.api('autoscaling', 'resume-processes', '--auto-scaling-group-name', config['asg'], '--scaling-processes', *SUSPENSIONS)
                 deploy.suspensions([])
                 write(directory/'applied.private.json', {'approved_sha256': args.approved_sha256, 'template': ref})
+                observer_event(config, args.run, args.release, commit, 'apply', 'applied',
+                               deadline=read(directory/'resume-gate.private.json')['started']+300)
             else:
                 meta = read(directory/'metadata.private.json')
                 require(meta['checkout'] == str(ROOT), 'Saved plan checkout path changed')
@@ -381,6 +389,7 @@ def execute(args):
                 require(meta['config_sha256'] == sha(config_path) and meta['release'] == release and meta['commit'] == commit, 'Verification source/release mismatch')
                 gate = read(directory/'resume-gate.private.json')
                 start = gate['started']
+                observer_event(config, args.run, args.release, commit, 'verify', 'started', deadline=start+300)
                 while time.time()-start < 300:
                     group = deploy.suspensions([])
                     members = group['Instances']
@@ -407,8 +416,10 @@ def execute(args):
                                                          'release_digest': release['image_digest'], 'all_five_alb_endpoints': True})
                 require(time.time()-start <= 300, 'Functional acceptance passed but 300-second recovery budget breached')
                 active.unlink()
+                observer_event(config, args.run, args.release, commit, 'verify', 'accepted')
                 print(json.dumps({'status': 'PASS'}))
         except Exception:
+            observer_event(config, args.run, args.release, commit, args.stage, 'failed')
             deploy.diagnostics(args.stage)
             raise
 

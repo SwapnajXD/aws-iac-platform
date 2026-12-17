@@ -1,0 +1,567 @@
+# Render datasource UID privately. Review existing folder/group UIDs and routes first.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: floci-deploylab
+  folder: Floci
+  interval: 30s
+  rules:
+  - uid: floci-collector-unavailable
+    title: Floci collector unavailable
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci collector unavailable
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(up{job="floci_deploylab"} == bool 0) or absent(up{job="floci_deploylab"})
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-collection-failed
+    title: Floci observation failed
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci observation failed
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(floci_observer_collection_success{job="floci_deploylab"} == bool
+          0)
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-collection-stale
+    title: Floci observation stale
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci observation stale
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(time() - floci_observer_last_success_timestamp_seconds{job="floci_deploylab"})
+          > bool 60
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-readiness
+    title: Floci readiness unavailable
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci readiness unavailable
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(floci_observer_ready{job="floci_deploylab"} == bool 0)
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-target-health
+    title: Floci target health insufficient
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci target health insufficient
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max((floci_observer_healthy_targets{job="floci_deploylab"} < bool floci_observer_desired{job="floci_deploylab"})
+          or (floci_observer_in_service{job="floci_deploylab"} < bool floci_observer_desired{job="floci_deploylab"})
+          or (floci_observer_target_membership_valid{job="floci_deploylab"} == bool
+          0))
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-scope
+    title: Floci single-instance scope invalid
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci single-instance scope invalid
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(floci_observer_scope_valid{job="floci_deploylab"} != bool 1)
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-deployment-failed
+    title: Floci deployment failed
+    condition: B
+    for: 0s
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci deployment failed
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max(floci_observer_deployment_failed{job="floci_deploylab"})
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-deployment-overdue
+    title: Floci active deployment overdue
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: critical
+    annotations:
+      summary: Floci active deployment overdue
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: max((floci_observer_deployment_active{job="floci_deploylab"} == 1) and
+          (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
+          > 0) and (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
+          < time()))
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-log-gap
+    title: Floci application log gap
+    condition: B
+    for: 0s
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: warning
+    annotations:
+      summary: Floci application log gap
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: sum(increase(floci_observer_log_gaps_total{job="floci_deploylab"}[5m]))
+          > bool 0
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-log-backlog
+    title: Floci log collection backlog
+    condition: B
+    for: 2m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: warning
+    annotations:
+      summary: Floci log collection backlog
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: floci_observer_log_backlog_bytes{job="floci_deploylab"} > bool 1048576
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+  - uid: floci-log-source-growth
+    title: Floci unrotated application log growth
+    condition: B
+    for: 1m
+    noDataState: NoData
+    execErrState: Error
+    isPaused: false
+    labels:
+      project: aws-iac-platform
+      environment: dev
+      target: floci
+      severity: warning
+    annotations:
+      summary: Floci unrotated application log growth
+      description: Inspect sanitized Floci observer/controller diagnostics. No automatic
+        rollback; retain failed maintenance leases.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: __PROMETHEUS_UID__
+      model:
+        refId: A
+        expr: floci_observer_log_source_bytes{job="floci_deploylab"} > bool 33554432
+        instant: true
+        intervalMs: 15000
+        maxDataPoints: 1000
+    - refId: B
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: classic_conditions
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
