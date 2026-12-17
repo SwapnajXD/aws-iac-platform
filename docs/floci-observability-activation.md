@@ -1,8 +1,8 @@
-> Review revision: omit empty nft elements clauses. Derived from original a37751... kit; this new manifest requires review. No activation authorized.
+> Operational procedure with accepted execution recorded below. Original preparation/authorization gates remain historical; this document authorizes no new activation.
 
-# Prepared Floci observability activation — not executed
+# Guarded Floci observability activation and recovery
 
-Review: the existing 16-file implementation and its 26 passing offline tests are reused. No acceptance tests were repeated and no live mutation was executed. The kit contains frozen helper sources and additive assets, not private inventory/configuration, credentials, plans or acceptance evidence. SHA256SUMS identifies the exact kit; private rendered inputs and profile hashes form a second approval boundary. Do not treat this document or running a renderer as activation authorization.
+The original preparation reused the 16-file implementation and 26 offline tests; separate authorized live acceptance is now complete as recorded below. This documentation closeout repeats no tests or live operations. Frozen kits contain source/assets, not private configuration, credentials, plans or evidence. SHA256SUMS and private profile hashes retain their approval boundaries; rendering or reading this procedure never authorizes activation.
 
 ## Three explicit authorization gates
 
@@ -145,7 +145,7 @@ No idle-controller heartbeat or automatic deployment is added. Live positive con
 - Sanitized app batches advance persistent cursors; source identity/offset and spool sizes are bounded. Loki has fresh `job="floci_deploylab",source="application"` JSON without raw messages/request IDs/secrets. Verify Alloy positions are persistent, and backlog/drop/eviction/gap counters are understood.
 - Receiver account is not in Docker/Alloy groups, cannot alter its key/program or execute arbitrary commands, and Alloy ACLs allow only reading. Record acceptance of genuine controller delivery when available; no synthetic events in this inbox.
 - Athena alone can reach the private collector. Unapproved sources/IPv6 are denied as reviewed; legitimate existing operators/producers remain functional. No endpoint has been publicly exposed. Do not mistake a loopback-only test for source-restriction acceptance.
-- Check observer actual RSS/CPU, disk/spool growth and error counters. Systemd limits are configured budgets, not measured overhead. App source-file rotation/startup logging, terminal-write loss and durable notification acceptance remain explicit gaps until separately accepted.
+- Check observer actual RSS/CPU, disk/spool growth and error counters. Systemd limits are configured budgets, not measured overhead. App source-file rotation/startup logging, terminal-write loss and long-term delivery/retention remain explicit gaps; initial Telegram firing/resolved delivery is accepted below.
 
 ## Scoped rollback — requires explicit recovery authorization
 
@@ -169,7 +169,11 @@ No full-volume/whole-config/ruleset restoration, app restart, ASG mutation or au
 
 ## Gate 3 — alert enablement/testing (not authorized by Gate 2)
 
-### Approved local overdue correction — publication required
+**Accepted execution record — 2026-12-17:** the operator reported final guarded `SUMMARY PASS` after source/CI and telemetry/definition/routing/policy guards. The owned resolved test was removed, only the overdue expression was corrected while paused, and all eleven rules were then enabled and freshly healthy/normal. Updated receipts remain private; original receipts and the original synthetic helper FAIL are preserved. Shared policies, receiver routing and unrelated alerts are unchanged. Do not rerun activation or the synthetic demonstration for this documentation closeout. See [acceptance and remaining limits](floci-observability.md#live-activation-acceptance--2026-12-17).
+
+The preparation instructions below describe historical authorization boundaries, not outstanding work or authorization for another mutation. Future rule changes require their own review and current receipts; original creation-only rollback guards must not be bypassed after enablement.
+
+### Published overdue correction — accepted execution
 
 Only `floci-deployment-overdue.data[0].model.expr` changes: boolean comparisons multiplied together return zero for idle/within-deadline operation and one for an overdue active deployment. Missing either required series remains absent, preserving `noDataState: NoData`. Six real-engine query cases passed; the affected asset regression passed. No Telegram demonstration is repeated.
 
@@ -184,7 +188,7 @@ Once data/queries and receiver routing are accepted, separately review unpausing
 - Alloy reload: https://grafana.com/docs/alloy/latest/reference/http/
 - Grafana legacy alert provisioning (API support is a prerequisite): https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/alerting_provisioning/
 
-Kit scripts received syntax-only preparation checks. They have not been exercised against servers; the 26 observer tests do not validate this new operational kit. Runtime steps remain subject to the gates above.
+The original 26 observer tests are offline evidence, not proof of runtime behavior. Separately authorized live activation and final alert enablement are now accepted as recorded above; long-term operational gates remain open. No tests or live operations were repeated for this documentation closeout.
 
 ## Publishing operational source
 
