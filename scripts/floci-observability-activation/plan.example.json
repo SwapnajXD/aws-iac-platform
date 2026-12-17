@@ -1,0 +1,56 @@
+{
+  "alloy_snapshot": "/PRIVATE/alloy.before",
+  "prometheus_snapshot": "/PRIVATE/prometheus.before",
+  "receiver_public_key": "/PRIVATE/events_ed25519.pub",
+  "collector_scrape_endpoint": null,
+  "collector": {
+    "target": "floci",
+    "single_instance": true,
+    "endpoint": null,
+    "region": "ap-south-1",
+    "asg": null,
+    "alb": null,
+    "controller": null,
+    "alb_connect_ip": null,
+    "bind_address": null,
+    "bind_port": null,
+    "state_directory": "/var/lib/floci-observability",
+    "event_inbox": "/var/lib/floci-events",
+    "interval": 15,
+    "max_age": 60,
+    "spool_bytes": 33554432
+  },
+  "firewall_replacements": {
+    "hermes": {
+      "__ATHENA_SOURCE_IPV4__": null,
+      "__ATHENA_SOURCE_IPV6_OR_EMPTY__": "",
+      "__COLLECTOR_PORT__": null
+    },
+    "athena": {
+      "__APPROVED_LOKI_PRODUCERS_IPV4__": null,
+      "__APPROVED_LOKI_PRODUCERS_IPV6_OR_EMPTY__": "",
+      "__APPROVED_OPERATORS_IPV4__": null,
+      "__APPROVED_OPERATORS_IPV6_OR_EMPTY__": "",
+      "__ATHENA_MONITORING_BRIDGE__": null
+    }
+  },
+  "hermes": {
+    "backup": "/var/lib/floci-observability-activation/REPLACE-hermes",
+    "alloy_reload_url": null,
+    "receiver_source": null
+  },
+  "athena": {
+    "backup": "/var/lib/floci-observability-activation/REPLACE-athena",
+    "prometheus_source": null,
+    "prometheus_ready_url": null
+  },
+  "grafana": {
+    "backup": "/var/lib/floci-observability-activation/REPLACE-grafana",
+    "url": "http://127.0.0.1:3001",
+    "folder_uid": null,
+    "org_id": null,
+    "prometheus_uid": null,
+    "loki_uid": null,
+    "receiver": null
+  }
+}
