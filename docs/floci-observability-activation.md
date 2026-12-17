@@ -169,6 +169,14 @@ No full-volume/whole-config/ruleset restoration, app restart, ASG mutation or au
 
 ## Gate 3 — alert enablement/testing (not authorized by Gate 2)
 
+### Approved local overdue correction — publication required
+
+Only `floci-deployment-overdue.data[0].model.expr` changes: boolean comparisons multiplied together return zero for idle/within-deadline operation and one for an overdue active deployment. Missing either required series remains absent, preserving `noDataState: NoData`. Six real-engine query cases passed; the affected asset regression passed. No Telegram demonstration is repeated.
+
+Original activated kit manifest `e1609d3a83df4b326ddde3f3b786da50e98f06f18a81a05c6627e757507e5e3f` remains immutable. The derivative local package `artifacts/floci-observability-activation/20261217T161821Z` has manifest **`4e3426acf24d1ba69cd0116f7044c750bc91ec3333debb34d6eeed3dcc48af6d`**. Its 23 entries differ only in the canonical alert asset, `SOURCE.json` and provenance note in `README.md`. The private corrected request retains all eleven `isPaused: true`; it does not overwrite original inputs, pins or live receipts. Generated kits/requests and evidence are excluded from Git.
+
+Publish only the canonical alert, focused query-check script and reviewed documentation. Require successful hosted CI for the exact merged main SHA using the controller's existing CI verifier before any live update. Then compare the live rule against the original receipt, change only the approved expression while paused, preserve routing and all other definitions, and retain a new receipt. Do not rerun Hermes/Athena activation or the creation-only Grafana helper: these services already exist. Unpausing remains a subsequent authorized operation with healthy expression/evaluation, receiver and shared-policy guards; no live update is performed by this preparation.
+
 Once data/queries and receiver routing are accepted, separately review unpausing the production Floci group. For a controlled demonstration, create a distinct temporary folder/group/job with cloned expressions against synthetic metric inputs and a labeled test route/receiver; never inject fabricated records into the genuine inbox or fail the app. Observe pending → firing → delivered → recovered/resolved, measure times and remove only test resources. Unpausing/editing provisioned rules changes their receipts: re-record their approved configuration before any later scoped rollback. A real application-failure exercise is separate scope.
 
 ## Documentation references

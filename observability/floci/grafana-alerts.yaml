@@ -385,10 +385,10 @@ groups:
       datasourceUid: __PROMETHEUS_UID__
       model:
         refId: A
-        expr: max((floci_observer_deployment_active{job="floci_deploylab"} == 1) and
-          (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
-          > 0) and (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
-          < time()))
+        expr: max((floci_observer_deployment_active{job="floci_deploylab"} == bool 1)
+          * (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
+          > bool 0) * (floci_observer_deployment_deadline_timestamp_seconds{job="floci_deploylab"}
+          < bool time()))
         instant: true
         intervalMs: 15000
         maxDataPoints: 1000
