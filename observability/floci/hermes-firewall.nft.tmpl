@@ -1,0 +1,12 @@
+# REVIEW/RENDER ONLY. Never flush rules or replace Docker/Tailscale/Kubernetes tables.
+# The collector is native: restrict INPUT, before existing permissive chains.
+# Fill private source sets; empty IPv6 set denies IPv6 access on the chosen port.
+table inet floci_observer_guard {
+    set athena4 { type ipv4_addr; elements = { __ATHENA_SOURCE_IPV4__ }; }
+    set athena6 { type ipv6_addr; elements = { __ATHENA_SOURCE_IPV6_OR_EMPTY__ }; }
+    chain collector_input {
+        type filter hook input priority -20; policy accept;
+        meta nfproto ipv4 tcp dport __COLLECTOR_PORT__ ip saddr != @athena4 drop
+        meta nfproto ipv6 tcp dport __COLLECTOR_PORT__ ip6 saddr != @athena6 drop
+    }
+}

@@ -1,0 +1,50 @@
+[Unit]
+Description=Private single-instance Floci DeployLab observer
+After=network-online.target docker.service
+Wants=network-online.target
+# Do not restart Docker/Floci/Alloy or order them as PartOf this unit.
+
+[Service]
+Type=simple
+# Reuse the already trusted native Alloy Docker reader; no new Docker principal.
+User=alloy
+Group=alloy
+WorkingDirectory=/opt/aws-iac-platform
+ExecStart=/usr/bin/python3 -B /opt/aws-iac-platform/scripts/floci_observability.py --config /etc/floci-observability/collector.json
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=floci-observability
+StateDirectoryMode=0750
+UMask=0027
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=15s
+MemoryHigh=192M
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=32
+LimitNOFILE=256
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/var/lib/floci-events
+ReadWritePaths=/var/lib/floci-observability
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

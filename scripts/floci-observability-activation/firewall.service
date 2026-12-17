@@ -1,0 +1,15 @@
+[Unit]
+Description=Owned private Floci observability source guard
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target docker.service floci-observability.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/floci-observability-firewall/guard.nft
+RemainAfterExit=yes
+# No ExecStop: stopping this unit must not silently broaden network access.
+
+[Install]
+WantedBy=multi-user.target

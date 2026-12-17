@@ -1,0 +1,22 @@
+// Merge additive components into Hermes /etc/alloy/config.alloy.
+// Reuse loki.write.athena; do not duplicate existing Docker collection.
+local.file_match "floci_sanitized" {
+  path_targets = [
+    { __path__ = "/var/lib/floci-observability/application/*.jsonl", job = "floci_deploylab", source = "application", service_name = "deploylab", environment = "dev" },
+    { __path__ = "/var/lib/floci-events/*.jsonl", job = "floci_deploylab", source = "controller", service_name = "deploylab", environment = "dev" },
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "floci_sanitized" {
+  targets    = local.file_match.floci_sanitized.targets
+  forward_to = [loki.process.floci_sanitized.receiver]
+}
+
+loki.process "floci_sanitized" {
+  // Filename hashes and request/run/instance identifiers must not become labels.
+  stage.label_drop {
+    values = ["filename"]
+  }
+  forward_to = [loki.write.athena.receiver]
+}

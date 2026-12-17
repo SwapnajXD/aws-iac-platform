@@ -1,0 +1,16 @@
+# Merge this one job into existing scrape_configs; render endpoint privately.
+# Preserve every existing job, rule file, receiver setting and data volume.
+scrape_configs:
+  - job_name: floci_deploylab
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    sample_limit: 1100
+    label_limit: 12
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['__PRIVATE_COLLECTOR_ADDRESS_AND_PORT__']
+        labels:
+          project: aws-iac-platform
+          environment: dev
+          service: deploylab
+          target: floci
