@@ -1,0 +1,16 @@
+{
+  "target": "floci",
+  "container_name": "floci-example",
+  "container_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "image_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "tailscale_ip": "100.64.0.10",
+  "helper_network": "example_helpers",
+  "helper_network_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "helper_ip": "172.20.0.10",
+  "data_source": "/srv/floci-example/data",
+  "catalog_source": "/srv/floci-example/config/ec2-image-catalog.yaml",
+  "catalog_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "health_version": "2.6.0",
+  "guard_tables": [],
+  "security_reviewed": false
+}

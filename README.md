@@ -1,37 +1,102 @@
 # AWS Infrastructure Automation Platform
 
-Terraform provisions reusable dev, staging and prod infrastructure: private EC2 Auto Scaling Groups, Docker and Ansible behind a public ALB. Hosts use SSM Session Manager; no SSH or bastion is required. DeployLab is the separate application repository; this repository consumes its immutable ECR image digest and source commit.
+**A Terraform and Ansible delivery platform for containerized applications on an EC2 Auto Scaling Group behind an Application Load Balancer.** Built to make releases repeatable, rollback deliberate, and recovery measurable.
 
-## Targets and setup order
+The infrastructure and lifecycle have been validated locally with **Floci**, an AWS API emulator. **Real AWS deployment is deferred until an AWS account is available.** This repository demonstrates the engineering workflow; it does not claim a production AWS deployment.
 
-Select the target explicitly before initialization. The region defaults to `ap-south-1`.
+## What this project solves
 
-- **Floci:** `target=floci`, `floci_mode=true`, endpoint `http://hermes:4566` from Artemis, literal dummy credentials `test`, S3-compatible state and DynamoDB-compatible locking. Operational values belong in ignored configuration. Nginx remains the default; the opt-in [dev-only DeployLab adapter](docs/floci-deploylab.md) passed isolated qualification and persistent ASG/ALB A → B → A acceptance. Final convergence is 0/0/0. This does not validate the AWS Docker/ECR/SSM/IAM path.
-- **AWS:** `target=aws`, `floci_mode=false`, approved short-lived identity, no emulator endpoints or dummy credentials. Environment roots require Terraform >=1.10; workflows install pinned 1.10.5. Lockfiles pin AWS provider 5.100.0 (`~> 5.0`). Native S3 state locking uses `use_lockfile=true`; AWS backend examples explicitly clear the inherited Floci DynamoDB table.
+Deploying a container is only part of operating an application. This project connects infrastructure ownership, immutable release identity, deployment verification, monitoring and recovery. Terraform owns the desired infrastructure and release; Ansible verifies the running application; a trusted controller applies reviewed saved plans and retains maintenance ownership until acceptance.
 
-Before real AWS initialization, review account/region, IAM/OIDC, protected GitHub environments, private encrypted state/plan/artifact/SSM-transfer buckets, ECR access, SSM connectivity, network egress and cost approval. See [bootstrap and recovery](bootstrap/README.md), [workflow setup](docs/ci-cd.md), and [network architecture](docs/network-architecture.md). State migration requires separate approval.
+The application is built in the separate [DeployLab repository](https://github.com/SwapnajXD/DeployLab). This repository consumes its release metadata rather than rebuilding application images.
 
-## Release contract
+## Verified results
 
-DeployLab builds/tests/scans the application separately. Its ECR `aws-handoff.json` contains `image_digest` (`repository@sha256:...`) and `source_commit` (full lowercase Git SHA). A GHCR digest alone is not an ECR handoff. The platform publication workflow adds the Ansible source commit, immutable artifact key and checksum to the release manifest.
+| Capability | Floci-validated result |
+| --- | --- |
+| Deployment and rollback | Automated **Release A → B → A**, using immutable image references and verified runtime identity |
+| State safety | Preserved lineage, matching backend checksums, locking and final **zero-change Terraform convergence** |
+| Observability | Prometheus metrics, Grafana dashboards, sanitized Loki logs and operator-confirmed Telegram firing/resolved notifications |
+| Persistent infrastructure | Systemd supervision of the existing Floci container; Docker restart policy **`no`**; bounded retries and Docker/Tailscale readiness gates |
+| Controlled recovery | Application recovered in **39.729 seconds** against a **300-second budget** |
+| Lifecycle completion | Scoped application ASG cleanup/redeployment; backend/history and unrelated resources preserved; maintenance lease archived and released |
 
-Terraform supplies the same release version, source commit, digest and environment to ASG bootstrap and controller deployment. In the AWS path, Ansible discovers sanitized placement on the host through bounded IMDSv2 requests and injects DeployLab-supported region, availability zone and `EC2_INSTANCE_ID`. Containers use bridge networking; IMDSv2 remains required with response hop limit 1. Credentials and metadata tokens are not injected.
+Results come from retained acceptance evidence, not assumptions based on a successful Terraform apply. See the [acceptance summary](docs/floci-acceptance.md) and [final project status](docs/STATUS.md).
 
-Malformed or inconsistent release metadata fails before image pull. Deployment verifies readiness, `/version` and `/api/runtime`. Unavailable optional placement remains absent. Runtime secrets cannot override trusted release or placement fields. See [Ansible deployment](ansible/README.md) and [operations, rollback and cleanup](docs/operations.md).
+## Architecture
 
-## Progress and validation boundaries
+```mermaid
+flowchart LR
+    TF[Terraform modules] --> API[Floci AWS-compatible APIs]
+    API --> ALB[Modeled public ALB]
+    API --> ASG[EC2 Auto Scaling Group]
+    ALB --> ASG
+    ASG --> App[Private application guests]
+    App --> Metrics[Prometheus and Grafana]
+    App --> Logs[Sanitized logs via Alloy to Loki]
+    Metrics --> Alerts[Grafana alerting to Telegram]
+    Systemd[Systemd supervisor] --> Floci[Persistent Floci Docker container]
+    Floci -. provides .-> API
+```
 
-| Milestone | Current status |
-|---|---|
-| 1–3: state, network, compute/ALB | Local implementation accepted; AWS runtime pending |
-| 4–6: Ansible, CI/CD, operations | Floci Ansible, Artemis CI/CD and observability activation accepted; long-term monitoring, operational hardening and AWS runtime pending |
-| 7: integration and demonstration | Persistent Floci infrastructure/deployment/rollback submilestone closed; broader demonstration remains partial |
-| Advanced delivery | Blue/green deferred until the standard lifecycle is verified |
+Floci models the AWS resources; its EC2 guests are backed by containers. The ALB/VPC/ASG diagram represents that modeled infrastructure, not an Internet-exposed AWS deployment. The intended AWS path uses private EC2 instances, Docker and Ansible over **SSM Session Manager**, without SSH ingress or bastions. [Architecture and decisions →](docs/architecture.md)
 
-See [acceptance evidence](docs/floci-acceptance.md) for exact public release identities and [STATUS.md](docs/STATUS.md) for the remaining checklist. **Floci CI/CD is accepted:** credential-free GitHub-hosted CI passed for exact source `168179ec436506bdabf51eebb7bcc04068424936` ([run 49804051179](https://github.com/SwapnajXD/aws-iac-platform/actions/runs/49804051179)); Artemis executed deployment and rollback through the trusted local controller. Separate maintenance authorization and saved-plan SHA256 authorization were required for each leg. This is local operator authorization, not independent reviewer approval or GitHub-executed CD. See [controller architecture and recovery](docs/floci-private-cicd.md).
+## Delivery flow
 
-Controller-driven A → B and B → A recovery took **30.529s / 27.830s**; each had **10.002s** sampled outage (**11.002s** upper bound), within the 300-second recovery budget. Final A: template **v8**, state serial **12**, convergence **0/0/0**, all nine processes resumed and maintenance lease cleared. This is not zero downtime. Catalog maintenance's separate **457.1s** recovery-budget breach remains open, along with long-term retention/controller-event acceptance, startup telemetry, resource overhead assessment, operational hardening and disposable lifecycle acceptance. ECR publication and mandatory real AWS acceptance remain unverified; blue/green stays deferred. Budgets alert rather than cap spending; dev TTL does not automatically delete resources. Private configuration, state, plans and raw evidence remain outside Git; see [publication boundaries](docs/publication-review.md).
+```mermaid
+flowchart LR
+    CI[Credential-free GitHub CI] --> Source[Reviewed source and qualified release]
+    Source --> Plan[Trusted local controller creates saved plan]
+    Plan --> Review[Operator authorizes exact plan hash]
+    Review --> Apply[Apply saved plan with locking]
+    Apply --> Verify[Ansible and application verification]
+    Verify --> Converge[State integrity and zero-change plan]
+    Converge --> Release[Release maintenance ownership]
+    Previous[Previous immutable release] -. same workflow for rollback .-> Plan
+```
 
-**Floci observability activation is accepted (2026-12-17):** private single-instance application metrics, sanitized Loki logs and dashboard data are verified; all eleven persistent Floci dev alert rules are enabled and freshly healthy/normal. Telegram firing/resolved delivery is operator-confirmed; the temporary test rule is removed and its original failed helper exit remains recorded. Only the overdue expression changed; receiver routing, shared policies and unrelated alerts were preserved. See [acceptance and remaining limits](docs/floci-observability.md#live-activation-acceptance--2026-12-17). This does not establish long-term durability or AWS CloudWatch acceptance.
+Hosted CI and local operator-authorized CD are accepted. **Independent reviewer approval and GitHub-executed Floci CD are not claimed.** AWS OIDC/publication/deployment workflows are implemented but remain unvalidated against a real account.
 
-Workflows are manually dispatched for artifact publication and reviewed saved-plan deployment. Production protection and external prerequisite configuration must be verified before use. No infrastructure action is authorized by these instructions.
+## Technology and engineering decisions
+
+| Area | Implementation |
+| --- | --- |
+| Infrastructure | Terraform, standard HashiCorp AWS provider, shared VPC/security/IAM/ALB/compute/monitoring modules; dev, staging and prod roots |
+| Configuration | Ansible roles for base configuration, Docker and application deployment; separate read-only Floci verification |
+| Release safety | Immutable image digest and source commit, qualified A/B releases, saved-plan SHA256 authorization, state freshness and maintenance ownership |
+| State | Versioned S3-compatible backend and DynamoDB-compatible locking in Floci; native S3 locking designed for AWS |
+| CI/CD | GitHub Actions checks and trusted local deployment controller; rollback through the same release path |
+| Operations | Prometheus, Grafana, Loki, Alloy, Telegram and [guarded systemd supervision](supervision/floci/) |
+
+The ASG/ALB architecture is intentional; ECS and blue/green delivery are outside this project. Terraform owns resource changes, Ansible owns configuration/verification, and systemd is the sole Floci container lifecycle supervisor.
+
+## Explore or reproduce
+
+Start with the [setup and operations runbook](docs/runbook.md). Select **Floci** explicitly before initialization. Private endpoint/backend configuration, qualified release bundles and root-owned inventory profiles are operator inputs and are intentionally not shipped.
+
+For a source-only review, inspect the configuration without contacting an account:
+
+```bash
+terraform fmt -check -recursive
+# Backend-free initialization/validation procedure: docs/runbook.md
+```
+
+No deployment runs merely by cloning or opening a PR. The runbook covers setup, deployment, rollback, recovery and scoped cleanup; destructive commands require a fresh reviewed maintenance window. Historical accepted execution kits must not be replayed.
+
+## Repository guide
+
+- [Terraform modules](modules/) and [environment roots](environments/): reusable infrastructure and environment-specific inputs.
+- [Ansible automation](ansible/README.md): roles, bootstrap artifacts, SSM design and Floci verification boundary.
+- [CI/CD](docs/ci-cd.md) and [local deployment controller](docs/floci-private-cicd.md): release/plan contracts and authorization.
+- [Observability](docs/floci-observability.md): collector, dashboards, log handling and alert acceptance.
+- [Supervisor source](supervision/floci/): accepted implementation with synthetic examples.
+- [Portfolio material](docs/portfolio.md): GitHub/LinkedIn/resume copy and demonstration evidence.
+- [Status](docs/STATUS.md), [acceptance](docs/floci-acceptance.md) and [publication review](docs/publication-review.md): final results and their limits.
+
+## Validation boundaries
+
+Only the **Floci dev** lifecycle is runtime-accepted. Staging/prod configuration and the canonical AWS SSM/Docker/ECR/IAM/CloudWatch path have not been deployed to AWS. CI pins Terraform 1.10.5; final local lifecycle acceptance used 1.15.9. The AWS provider is locked at 5.100.0 under `~> 5.0`.
+
+Releases had measurable interruption; **zero downtime is not claimed**. Automatic application rollback/self-healing and host reboot acceptance are not established by the controlled restart. A separate historical catalog-maintenance window exceeded its recovery budget; long-term retention/resource soak and startup/controller telemetry remain deferred limitations. See [status](docs/STATUS.md) for the precise boundary.
+
+Credentials, real inventory, private profiles, state, plans, backups and diagnostic evidence are excluded from publication. Real AWS deployment remains future work, not an unfinished gate for this completed local portfolio scope.

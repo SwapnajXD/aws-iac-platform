@@ -78,3 +78,9 @@ id_rsa*
 id_ed25519*
 __pycache__/
 *.py[cod]
+
+# Site-specific recovery/adoption execution kits and private review notes.
+# Reviewed reusable supervisor source is published under supervision/floci/.
+/operations/
+/docs/floci-operational-hardening-phase1.md
+/docs/floci-phase1-outstanding-review.md

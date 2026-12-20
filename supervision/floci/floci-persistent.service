@@ -1,0 +1,34 @@
+[Unit]
+Description=Guarded supervision of the existing persistent Floci container
+Wants=network-online.target
+Requires=docker.service tailscaled.service floci-observability-firewall.service
+After=network-online.target docker.service tailscaled.service floci-observability-firewall.service
+StartLimitIntervalSec=1800
+StartLimitBurst=3
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=root
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/floci-persistent.py supervise --profile /etc/floci-persistent/profile.json
+ExecStop=/usr/bin/python3 -B /usr/local/libexec/floci-persistent.py stop --profile /etc/floci-persistent/profile.json
+Restart=on-failure
+RestartPreventExitStatus=78
+RestartSec=15s
+TimeoutStartSec=360s
+TimeoutStopSec=110s
+RuntimeDirectory=floci-persistent
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+StateDirectory=floci-persistent
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/floci-persistent /run/floci-persistent
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
