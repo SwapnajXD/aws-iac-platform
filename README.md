@@ -23,14 +23,22 @@ The application is built in the separate [DeployLab repository](https://github.c
 
 ![Grafana overview showing ALB availability, demonstration throughput, 4xx and 5xx ratios, latency and target capacity](docs/images/portfolio/03-observability.png)
 
-*Demonstration traffic through the existing Floci ALB: varying throughput and 4xx responses, zero 5xx in the displayed window, and one healthy target. Rate and latency panels use the existing five-minute queries.*
+*Controlled demonstration workload through the existing Floci ALB: varying throughput and 4xx responses, zero 5xx in the displayed window, and one healthy target. Rate and latency panels use the existing five-minute queries.*
 
 <details>
-<summary>Supporting evidence: collector health and sanitized application logs</summary>
+<summary>Supporting evidence: operational observability, notifications and recovery</summary>
 
 ![Grafana collector health, deployment state, cumulative log counters and sanitized application records](docs/images/portfolio/04-collector-and-logs.png)
 
 *Collector and log view from the same demonstration. The cumulative evicted-batches counter is visible; this screenshot does not establish loss-free ingestion or long-term retention.*
+
+![Redacted Telegram firing and resolved notifications from a synthetic end-to-end delivery test](docs/images/portfolio/05b-telegram-firing-resolved.png)
+
+*Synthetic end-to-end Telegram delivery test, not an actual application failure. Firing/resolved states and timestamps are preserved; internal links, unique test identifiers and the avatar are redacted or cropped out.*
+
+![Formatted retained supervisor acceptance summary showing uninterrupted adoption and a later controlled restart with 39.729-second application recovery](docs/images/portfolio/06-supervisor-recovery.png)
+
+*Formatted summary derived from retained supervision acceptance receipts. Adoption was uninterrupted; the subsequent controlled restart recovered the application in **39.729s against 300s**. These are separate events, not a claim of zero-downtime restart.*
 
 </details>
 
@@ -70,6 +78,10 @@ flowchart LR
 
 Hosted CI and local operator-authorized CD are accepted. **Independent reviewer approval and GitHub-executed Floci CD are not claimed.** AWS OIDC/publication/deployment workflows are implemented but remain unvalidated against a real account.
 
+![Formatted retained Floci deployment and rollback summary showing successful A-to-B and B-to-A transitions within the recovery budget](docs/images/portfolio/02-release-rollback.png)
+
+*Formatted summary derived from retained Floci deployment/rollback acceptance receipts: A → B → A through the trusted local, operator-authorized controller, with five ALB endpoints accepted and zero final Terraform changes on each leg.*
+
 ## Technology and engineering decisions
 
 | Area | Implementation |
@@ -82,6 +94,10 @@ Hosted CI and local operator-authorized CD are accepted. **Independent reviewer 
 | Operations | Prometheus, Grafana, Loki, Alloy, Telegram and [guarded systemd supervision](supervision/floci/) |
 
 The ASG/ALB architecture is intentional; ECS and blue/green delivery are outside this project. Terraform owns resource changes, Ansible owns configuration/verification, and systemd is the sole Floci container lifecycle supervisor.
+
+![Formatted retained Floci lifecycle acceptance summary showing Release A restored at state serial 14 with unrelated resources and supervision preserved](docs/images/portfolio/07-lifecycle-closure.png)
+
+*Formatted summary derived from retained Floci lifecycle acceptance receipts. Release A was restored with state, unrelated resources and supervision preserved. The [final acceptance record](docs/floci-acceptance.md) also records zero-change convergence, state/history integrity, unlocked backend and archived/released maintenance ownership.*
 
 ## Explore or reproduce
 

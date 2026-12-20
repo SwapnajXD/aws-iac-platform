@@ -1,4 +1,8 @@
-# Final portfolio screenshot collection guide
+# Portfolio screenshots — final integration and collection reference
+
+**Collection is complete.** All six supplied captures are integrated below;
+no additional screenshots or live acceptance runs are required. The capture
+recipes are retained as reference, not outstanding work.
 
 Use the accepted screenshot storyboard in [portfolio.md](portfolio.md). Collect
 the current dashboard views and **retained** acceptance excerpts; do not redeploy,
@@ -39,43 +43,48 @@ opaque redaction to a copy before export; blur alone can leave text readable.
 
 ## Shot list and README placement
 
-### Collected Grafana views
+### Final integrated exports
 
-The two operator-provided Grafana captures have been reviewed for visible
-private information and metadata, then copied unchanged to public export paths:
+Every supplied capture was visually inspected for credentials, addresses,
+hostnames, personal identifiers and sensitive infrastructure details. Embedded
+metadata was reviewed as well. The exports use these consistent public paths:
 
-- [Application overview](images/portfolio/03-observability.png): the main README
-  image after **Verified results**, showing demonstration traffic and real metrics.
-- [Collector and sanitized logs](images/portfolio/04-collector-and-logs.png): the
-  supporting README evidence block. Its cumulative evicted-batches counter is
-  retained visibly; no loss-free logging or long-term retention claim is made.
+| Export | README placement | Treatment and interpretation |
+| --- | --- | --- |
+| [Application overview](images/portfolio/03-observability.png) | After **Verified results** table | Existing Grafana export reused unchanged; controlled demonstration GET traffic, not production traffic |
+| [Deployment/rollback](images/portfolio/02-release-rollback.png) | After **Delivery flow** | Blank terminal margin and prompt cropped; formatted summary derived from retained receipts |
+| [Final lifecycle](images/portfolio/07-lifecycle-closure.png) | After **Technology and engineering decisions** | Original pixels retained; formatted retained-receipt summary, not a fresh verification run |
+| [Collector/logs](images/portfolio/04-collector-and-logs.png) | Collapsed supporting evidence under **Verified results** | Existing Grafana export reused unchanged; visible evicted-batches counter does not establish loss-free logging |
+| [Telegram firing/resolved](images/portfolio/05b-telegram-firing-resolved.png) | Same supporting block | Synthetic end-to-end delivery test; unique test IDs and internal links opaquely redacted, avatar/unused space cropped; states/timestamps preserved |
+| [Supervisor/recovery](images/portfolio/06-supervisor-recovery.png) | Same supporting block | Original pixels retained; uninterrupted adoption precedes a separate controlled restart with 39.729s application recovery |
 
-No credentials, private addresses or identifying text metadata were found in
-these two captures. Original uploads remain in ignored `ss/`. The exports
-preserve the original pixels; no metrics, labels or graph values were edited.
-No live check, traffic run or acceptance test was repeated to add them.
+The retained receipts agree with the terminal summaries: A → B recovery 30.529s,
+B → A 27.830s, supervisor recovery 39.729s/300s, final serial 14, 38 managed
+resource instances and the selected release commit. Those aggregate/public
+release fields are suitable for publication; raw inventories and private profile
+or backend values are not included.
+
+Pixel comparison verified that crops preserve the original pixels and Telegram
+pixels outside the declared opaque redactions are unchanged. No text, metric or
+graph value was regenerated. The two Grafana assets are reused, not duplicated.
+Original uploads stay in ignored `ss/`; private receipts and editing review data
+stay in ignored `artifacts/` and the operator store. No live check, traffic run,
+restart or acceptance test was performed for integration.
+
+The saved dashboard's **5xx ratio** field now explicitly uses `min=0`, `max=1`
+with its existing `percentunit`, matching the captured **0–100%** visualization.
+Only repository display bounds changed; PromQL, datasources, alerts and live
+monitoring configuration were not modified. The capture still shows zero 5xx.
 
 Keep the README concise: use **02, 03 and 07** as the three primary images.
 Supporting images belong in one collapsed evidence block or this linked guide.
 The architecture/delivery diagrams already render natively in the README.
 
-| File | Subject | Exact README location |
-| --- | --- | --- |
-| `01-architecture.png` | Existing architecture diagram | `Architecture`: keep native Mermaid; raster copy is for LinkedIn/slides, not a duplicate README image |
-| `01b-delivery-flow.png` | Existing delivery diagram | `Delivery flow`: keep native Mermaid; raster copy is for external presentation |
-| `02-release-rollback.png` | Retained A → B → A and final A endpoint acceptance | After the `Delivery flow` explanatory paragraph |
-| `03-observability.png` | Current Grafana application overview | Immediately after the `Verified results` table |
-| `04-sanitized-logs.png` | Existing application Loki records | Supporting collapsed block under `Verified results` |
-| `05-alert-rules.png` | Current Floci alert-rule list | Same supporting block; optional if Telegram evidence is clearer |
-| `05b-telegram-firing-resolved.png` | Historical delivered firing/resolved pair | Same supporting block, adjacent to logs |
-| `06-supervisor-recovery.png` | Current status plus separately labeled retained restart result | Same supporting block; the 39.729s result is historical evidence |
-| `07-lifecycle-closure.png` | Retained final cleanup/redeployment and lease closure | After the `Technology and engineering decisions` table/ownership paragraph |
-| `08-ci-checks.png` | Existing accepted credential-free CI job | Optional supporting block after the `Delivery flow` paragraph |
-
-Do not add image links until the reviewed exports exist. Recommended public
-location: `docs/images/portfolio/` using the filenames above. In a README image
-link, use `docs/images/portfolio/<filename>`; from this guide use
-`images/portfolio/<filename>`.
+The six filenames in the completed inventory above are canonical. Native
+architecture/delivery diagrams remain in the README; the optional diagram,
+alert-rule and CI capture recipes below are reference only, not missing assets.
+Public images live under `docs/images/portfolio/`. README links are relative to
+the repository root; links in this guide are relative to `docs/`.
 
 ## 01 — Architecture and delivery diagrams
 
