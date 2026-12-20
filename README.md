@@ -91,6 +91,7 @@ No deployment runs merely by cloning or opening a PR. The runbook covers setup, 
 - [Observability](docs/floci-observability.md): collector, dashboards, log handling and alert acceptance.
 - [Supervisor source](supervision/floci/): accepted implementation with synthetic examples.
 - [Portfolio material](docs/portfolio.md): GitHub/LinkedIn/resume copy and demonstration evidence.
+- [Screenshot collection guide](docs/screenshots.md): existing views/receipts, redaction and README placement.
 - [Status](docs/STATUS.md), [acceptance](docs/floci-acceptance.md) and [publication review](docs/publication-review.md): final results and their limits.
 
 ## Validation boundaries

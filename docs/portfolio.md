@@ -37,6 +37,9 @@ independently approved CD are not claimed.
 
 ## Strongest demonstration evidence
 
+Use the [final screenshot collection guide](screenshots.md) for URLs, navigation,
+read-only receipt commands, filenames, redaction and exact README placement.
+
 Use the existing accepted evidence. A new destructive demo or repeated test is
 not required. No screenshots are fabricated or treated as runtime proof.
 
