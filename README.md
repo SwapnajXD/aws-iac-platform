@@ -21,6 +21,19 @@ The application is built in the separate [DeployLab repository](https://github.c
 | Controlled recovery | Application recovered in **39.729 seconds** against a **300-second budget** |
 | Lifecycle completion | Scoped application ASG cleanup/redeployment; backend/history and unrelated resources preserved; maintenance lease archived and released |
 
+![Grafana overview showing ALB availability, demonstration throughput, 4xx and 5xx ratios, latency and target capacity](docs/images/portfolio/03-observability.png)
+
+*Demonstration traffic through the existing Floci ALB: varying throughput and 4xx responses, zero 5xx in the displayed window, and one healthy target. Rate and latency panels use the existing five-minute queries.*
+
+<details>
+<summary>Supporting evidence: collector health and sanitized application logs</summary>
+
+![Grafana collector health, deployment state, cumulative log counters and sanitized application records](docs/images/portfolio/04-collector-and-logs.png)
+
+*Collector and log view from the same demonstration. The cumulative evicted-batches counter is visible; this screenshot does not establish loss-free ingestion or long-term retention.*
+
+</details>
+
 Results come from retained acceptance evidence, not assumptions based on a successful Terraform apply. See the [acceptance summary](docs/floci-acceptance.md) and [final project status](docs/STATUS.md).
 
 ## Architecture

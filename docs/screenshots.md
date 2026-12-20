@@ -39,6 +39,22 @@ opaque redaction to a copy before export; blur alone can leave text readable.
 
 ## Shot list and README placement
 
+### Collected Grafana views
+
+The two operator-provided Grafana captures have been reviewed for visible
+private information and metadata, then copied unchanged to public export paths:
+
+- [Application overview](images/portfolio/03-observability.png): the main README
+  image after **Verified results**, showing demonstration traffic and real metrics.
+- [Collector and sanitized logs](images/portfolio/04-collector-and-logs.png): the
+  supporting README evidence block. Its cumulative evicted-batches counter is
+  retained visibly; no loss-free logging or long-term retention claim is made.
+
+No credentials, private addresses or identifying text metadata were found in
+these two captures. Original uploads remain in ignored `ss/`. The exports
+preserve the original pixels; no metrics, labels or graph values were edited.
+No live check, traffic run or acceptance test was repeated to add them.
+
 Keep the README concise: use **02, 03 and 07** as the three primary images.
 Supporting images belong in one collapsed evidence block or this linked guide.
 The architecture/delivery diagrams already render natively in the README.

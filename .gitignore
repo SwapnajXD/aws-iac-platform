@@ -84,3 +84,6 @@ __pycache__/
 /operations/
 /docs/floci-operational-hardening-phase1.md
 /docs/floci-phase1-outstanding-review.md
+
+# Original screenshot uploads; publish only reviewed exports.
+/ss/
