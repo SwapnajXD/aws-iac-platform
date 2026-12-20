@@ -35,7 +35,10 @@ independently approved CD are not claimed.
 - Integrated Prometheus, Grafana, sanitized Loki logs and Telegram alerting; implemented guarded systemd supervision with one restart owner and bounded recovery.
 - Verified application recovery in **39.729s against a 300s budget** and completed scoped ASG cleanup/redeployment while preserving backend history and unrelated resources. Real AWS deployment deferred.
 
-## Strongest demonstration evidence
+## Integrated demonstration evidence
+
+Use the [final screenshot collection guide](screenshots.md) for URLs, navigation,
+read-only receipt commands, filenames, redaction and exact README placement.
 
 Use the existing accepted evidence. A new destructive demo or repeated test is
 not required. No screenshots are fabricated or treated as runtime proof.
@@ -60,6 +63,13 @@ image content and filename/metadata, and publish only the copies. If a suitable
 existing screenshot is unavailable, use the diagram and a clearly labeled
 summary of retained evidence; do not rerun infrastructure to create one. No
 private screenshots or diagnostic exports are included in this PR.
+
+All six supplied captures are now integrated: three primary images and three
+supporting images. See the [final export inventory](screenshots.md#final-integrated-exports).
+Grafana shows a controlled demonstration workload; terminal images are formatted
+retained-receipt summaries; Telegram shows a synthetic delivery test. Supervisor
+adoption and its later controlled restart are distinct. These images add no new
+AWS, independent-approval, lossless-logging or zero-downtime claim.
 
 ## Three-minute walkthrough
 
