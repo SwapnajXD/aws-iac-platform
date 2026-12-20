@@ -1,5 +1,10 @@
 # Monitoring, cost, and cleanup safeguards
 
+Current local operations and command reference: [runbook](runbook.md). The agreed
+Floci lifecycle is complete; [STATUS.md](STATUS.md) is authoritative. AWS sections
+below describe implemented configuration and future prerequisites, not live AWS
+acceptance or permission to execute.
+
 ## Native AWS observability
 
 Terraform reuses the app log group and creates sibling `bootstrap` and `deployment` groups with one configurable retention period: dev 7 days, staging 14 days, and prod 30 days. The same retention defaults apply to VPC Flow Logs. ALB access logs continue to use the existing private, encrypted S3 bucket and 90-day lifecycle.
@@ -60,28 +65,28 @@ python3 scripts/dev-cleanup-preview.py \
 
 The identity needs `sts:GetCallerIdentity`, `tag:GetResources`, and read access to the selected Terraform state. The script is inventory-only. Any cleanup remains a separate manual action: review each resource and dependency, verify the Terraform state owner, check retained logs/artifacts and cost consequences, obtain explicit operator approval, then use the normal environment-specific Terraform change/review process. Never manually delete a Terraform-managed resource behind its state, automatically expire resources from `TTL`, or clean staging/prod through this preview.
 
-## Floci and real AWS acceptance
+## Floci lifecycle acceptance and limits
 
-The persistent Floci infrastructure/deployment/rollback submilestone is closed: both qualified GHCR releases completed A → B → A, actual ALB endpoints/release/runtime identity passed, and final Terraform convergence is 0/0/0 at state serial 10. See [exact identities and timing](floci-acceptance.md). Application outage was approximately 10 seconds per transition, sampled upper bound 11 seconds and functional recovery approximately 19.5 seconds; both passed the 300-second budget.
+The agreed Floci scope is complete: A → B → A delivery/rollback, live local
+observability, guarded persistent supervision, controlled restart and scoped
+application cleanup/redeployment. Final A uses template version 8; state serial
+14, lineage/checksum/history preserved, backend unlocked and full convergence
+zero. The original lease is archived and released. See the
+[acceptance record](floci-acceptance.md) and [future operations runbook](runbook.md).
 
-Catalog activation was a distinct maintenance window. Functional A recovery passed, but **457.1 seconds of application outage breached the 300-second budget by 157.1 seconds** (458.1-second sampled bound). Count paused verification/resumption time in the outage. Reduce handoffs only within a pre-reviewed execution window, retain graceful shutdown and fresh consistent backups, then remeasure. Do not label this maintenance budget passed because release rollback succeeded.
+The controlled systemd restart recovered the application in **39.729s / 300s**.
+That is separate from earlier A/B transitions and the historical **457.1s**
+catalog-maintenance outage, which breached its budget. No later result erases
+that limit. Running Floci or ASG InService alone does not establish application
+readiness; graceful emulator shutdown may require natural managed guest replacement.
 
-Graceful shutdown stops EC2 guests. Startup prunes stale membership/targets independently of Launch/Terminate suspension; resumption lets the same ASG recover the selected release. Exact instance preservation is not required. Old stopped records can remain legitimately retained; never prune arbitrary containers or edit emulator state. Validate template AMI/startup/profile, old-target removal, actual new identity and ALB release before acceptance. Preserve the combined immutable release catalog during application rollback.
+Prometheus/Grafana metrics, sanitized Loki logs and operator-confirmed Telegram
+firing/resolved delivery are accepted. Long-term retention/resource soak,
+startup/controller telemetry, host reboot/shutdown and automatic application
+self-healing/rollback are not claimed. Systemd supervises Floci, not every guest
+application process. Keep private management endpoints and monitoring restricted.
 
-Raw logs, controller environment, plans/state, backup archives/TLS and live resource/network inventories stay private and ignored by Git. The publication record deliberately redacts operational IDs/addresses and paths. Recover sensitive evidence through the operator ledger, not a public workflow artifact or pasted controller dump.
-
-### Observability still to implement/accept
-
-The [private Floci observability implementation and activation checklist](floci-observability.md) adds a local single-instance collector, incremental sanitized log spool, event-driven Artemis records and additive Athena assets. It is offline validated, **not activated/live accepted**. Continuous collection health is separate from controller activity; idle controllers do not need heartbeats. Startup adapter changes and AWS observability remain deferred. Existing bounded verification below remains accepted historical evidence.
-
-The current Floci DeployLab adapter rejects AWS log/agent inputs; dev `enable_cloudwatch_logs`, host metrics, alarms and dashboards remain off, and the monitoring module is instantiated only for AWS. The application writes structured output through the guest adapter's private process log; its presence is not CloudWatch delivery. Controller-only Ansible now accepts bounded host-sanitized application log snapshots and deployment diagnostics; no durable log/alert pipeline has been accepted. No durable retention/rotation, controlled alarm/detection or failure-path recovery acceptance is claimed.
-
-The controller verification path already collects bounded sanitized application snapshots and ASG/target/ALB acceptance. Remaining emulator work is durable application/user-data/controller retention and alert/failure reporting. Keep secrets/metadata tokens/state out, restrict retention/access, and wire failure/timeout reporting into the trusted manual controller job. `/metrics` collection and exposure need an explicit access decision; do not publicly expose emulator management or experiment endpoints. Floci API metric/log emulation, if used later, is a separate acceptance scope.
-
-The tail PID 1 does not supervise the application. InService or refresh Successful can precede readiness; a crashed app can leave the container running. Successful release replacement does not prove app-crash self-healing or automatic rollback. A separately approved negative-path exercise and recovery remains required.
-
-### Compatibility history and AWS gates
-
-Earlier Nginx bootstrap failures and SG/tag convergence discrepancies predate the current accepted release loop. The bootstrap SIGPIPE fix and Floci-only omission of unsupported ASG metrics/Flow Log role readback remain intentional compatibility code. Current strict convergence passed without `ignore_changes`; historical four-update plans are superseded and must not be reused.
-
-Floci does not validate real CloudWatch Agent installation/delivery, custom metric ingestion, AWS alarm evaluation, SNS confirmation/actions, Budgets, cost-allocation activation or billing. Real AWS must prove those paths, actual Flow Log delivery, SSM/ECR/bootstrap, IAM/credential isolation and ASG health/warmup behavior. Preserve NAT/endpoint/package-mirror prerequisites and the existing cost/cleanup gates above. Budgets are alerts, TTL is only a tag, and no teardown/cleanup was authorized by the documentation closeout.
+Canonical AWS Docker/Ansible/SSM, ECR, IAM/IMDS, CloudWatch/SNS/Budgets and real
+ASG health behavior remain unvalidated. Deployment is deferred until an AWS
+account is available; the cost and cleanup safeguards above are future design
+requirements. No new live operation follows from this documentation closure.
