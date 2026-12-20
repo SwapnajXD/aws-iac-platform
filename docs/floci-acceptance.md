@@ -2,13 +2,43 @@
 
 Infrastructure accepted from 2026-12-15 UTC evidence; Artemis CI/CD accepted on 2026-12-16. This is the sanitized publication record for Floci 2.6.0, dev, region `ap-south-1`. Existing evidence was consolidated; no runtime operation or completed test was repeated for this closeout.
 
-## Decision and scope
+## Final decision — 2026-12-20
 
-**Persistent infrastructure, immutable application deployment and A → B → A rollback: accepted.** Final release A is healthy on numeric launch-template version **8**. Terraform state serial is **12**, lineage was preserved, backend checksum matches, no active lock remains, maintenance inputs are `floci_suspended_processes=[]`, and the final saved convergence plan is **0 add / 0 change / 0 destroy / 0 replace**.
+**GO: the agreed local Floci infrastructure and lifecycle scope is complete.**
+Final Release A application verification passed all five actual ALB endpoints,
+release/runtime identity, managed membership/target health, guest isolation and
+bounded sanitized logs. Final Terraform convergence is **0 add / 0 change /
+0 destroy / 0 replace**, state serial **14**, lineage unchanged, backend checksum
+valid, prior state history retained and backend unlocked.
 
-**Catalog maintenance: functionally recovered, recovery-budget acceptance FAILED.** Its 457.1-second application outage exceeded the 300-second budget by 157.1 seconds. This is an open maintenance remediation item, not an application-transition result. The broader Floci project and mandatory future real AWS acceptance remain open.
+| Final milestone | Retained evidence reviewed for closure |
+| --- | --- |
+| Guarded recovery | Verified cold backup, one existing-container start, state/release/application/guest preservation acceptance |
+| Systemd supervision | Running container adopted without interruption/recreation; active/enabled supervisor, Docker restart `no`, same container |
+| Controlled restart | Application recovered in **39.729 seconds against 300 seconds**; data/catalog/network and unrelated resources preserved |
+| Scoped cleanup/redeployment | Saved cleanup applied once at serial 13; exactly one ASG creation restored A at serial 14; launch-template version 8 and other managed resource identities preserved |
+| Final lifecycle acceptance | Private final summary and Ansible acceptance PASS; full convergence and state/history/locking accepted |
+| Maintenance ownership | Original lease archived after successful acceptance; active lease absent |
 
-The architecture remains private EC2 ASG guests behind the existing ALB. Both transitions used the existing blue target group; no blue/green listener switch or zero-downtime deployment is claimed. VPC, subnet, ASG, launch-template, ALB, target-group and security-group identities were preserved; managed instance replacement was intentional.
+The final summary, final Ansible acceptance, state metadata and archived lease
+were inspected locally. Restart timing and previously accepted deployment,
+observability and notification results are reused from retained receipts and
+operator confirmation. No live checks or acceptance tests were repeated for this
+publication. Private receipts, hashes identifying private profiles, inventory and
+operator paths are intentionally not included.
+
+The sections below retain **historical release and timing evidence**. Serial 12
+in the earlier CI/CD record describes that earlier acceptance; final serial is
+14 after the scoped ASG lifecycle cycle. The architecture remains private
+EC2-model ASG guests behind an ALB. Both release transitions used the same target
+group; no blue/green listener switch or zero-downtime release is claimed.
+
+**Known limitation:** earlier catalog maintenance recovered functionally but its
+457.1-second outage exceeded 300 seconds. This historical breach remains
+unremediated and is not relabeled as passed by later recovery results. It and
+extended soak/telemetry/boot testing are outside the completed portfolio scope.
+**Real AWS deployment is deferred until an account is available.** Local success
+does not establish AWS IAM, SSM, ECR, CloudWatch, availability or production CD.
 
 ## Exact public release identities
 
