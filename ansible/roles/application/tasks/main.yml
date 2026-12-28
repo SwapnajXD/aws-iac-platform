@@ -63,7 +63,6 @@
     image: "{{ app_image }}"
     state: started
     restart_policy: unless-stopped
-    recreate: true
     published_ports:
       - "{{ app_port }}:{{ container_port }}"
     log_driver: "{{ 'awslogs' if enable_cloudwatch_logs | bool else omit }}"

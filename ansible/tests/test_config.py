@@ -25,6 +25,15 @@ def test_bootstrap_and_controller_share_roles():
     assert bootstrap["roles"] == deploy["roles"] == ["base", "docker", "application"]
 
 
+def test_unchanged_application_config_does_not_force_container_recreation():
+    tasks = yaml.safe_load((ROOT / "roles/application/tasks/main.yml").read_text())
+    container = next(task["community.docker.docker_container"] for task in tasks
+                     if "community.docker.docker_container" in task)
+    assert container["state"] == "started"
+    assert not container.get("recreate", False)
+    assert not container.get("restart", False)
+
+
 def test_runtime_metadata_is_host_only_and_optional():
     tasks = yaml.safe_load((ROOT / "roles/application/tasks/discover_metadata.yml").read_text())
     application_tasks = yaml.safe_load((ROOT / "roles/application/tasks/main.yml").read_text())
