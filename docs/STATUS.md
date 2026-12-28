@@ -41,9 +41,21 @@ acceptance, scoped cleanup/redeployment and documentation. Historical audit
 threads and earlier failed checker attempts are retained privately; they are
 not additional portfolio milestones.
 
+## Real AWS preparation (2026-12-28)
+
+The operator has an AWS account. Read-only STS verification succeeded with the
+configured default profile in `ap-south-1`. No ECR repository or resource with the
+exact platform Project tag was returned by the initial regional inventory.
+The separate `bootstrap/aws` root and dev AWS demonstration inputs are prepared.
+The [AWS demonstration runbook](aws-demonstration.md) records the required
+screenshots, acceptance gates and full dependency cleanup. No AWS resources
+were created, changed or deleted. Budget/credit confirmation, operator plan and
+apply authorization, ECR publication, SSM controller setup and live acceptance
+remain open.
+
 ## Deferred and unverified
 
-- **Real AWS:** deferred until an account is available. No production deployment,
+- **Real AWS:** account access is now verified; live acceptance remains pending. No production deployment,
   canonical SSM execution, ECR publication, AWS IAM/IMDS enforcement, CloudWatch
   delivery, AWS-native state locking, costs or AWS cleanup acceptance is claimed.
 - **Delivery model:** local operator authorization is not independent approval.
