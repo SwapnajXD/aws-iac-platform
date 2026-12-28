@@ -127,6 +127,7 @@ def test_cloudwatch_agent_template_renders_valid_json_for_both_options():
     assert enabled["metrics"]["aggregation_dimensions"] == [["InstanceId"]]
     assert enabled["metrics"]["metrics_collected"]["disk"]["resources"] == ["/"]
     assert len(enabled["logs"]["logs_collected"]["files"]["collect_list"]) == 2
+    assert all("initial_position" not in file_config for file_config in enabled["logs"]["logs_collected"]["files"]["collect_list"])
     disabled = json.loads(template.render(**variables, enable_host_metrics=False, enable_cloudwatch_logs=False))
     assert "metrics" not in disabled and "logs" not in disabled
 

@@ -30,14 +30,12 @@
           {
             "file_path": "/var/log/user-data.log",
             "log_group_name": "{{ cloudwatch_bootstrap_log_group }}",
-            "log_stream_name": "{instance_id}",
-            "initial_position": "start_of_file"
+            "log_stream_name": "{instance_id}"
           },
           {
             "file_path": "/var/log/ansible-deployment.log",
             "log_group_name": "{{ cloudwatch_deployment_log_group }}",
-            "log_stream_name": "{instance_id}",
-            "initial_position": "start_of_file"
+            "log_stream_name": "{instance_id}"
           }
         ]
       }
