@@ -72,8 +72,25 @@ Both AWS basic scans completed and report two critical, six high and seven mediu
 findings per image. A refreshed Trivy 0.77.0 vulnerability database returned two
 fixable high findings per release (`CVE-2026-150246`, `login.defs` and `passwd`,
 fixed version `1:4.17.5-0+deb13u1`). Both fail the existing release scan gate.
-The latest upstream main release is A, so deployment is paused for separate
-DeployLab remediation and renewed release validation.
+The older releases remain ineligible for deployment. DeployLab [PR #4](https://github.com/SwapnajXD/DeployLab/pull/4)
+updated the pinned Python base to the fixed Debian package version. Local pytest
+(26 tests), JavaScript syntax, both container smoke tests and the refreshed Trivy
+fixable HIGH/CRITICAL gate passed. Protected main [run 52337225097](https://github.com/SwapnajXD/DeployLab/actions/runs/52337225097)
+passed validation and GHCR publication for `ecc5552d8e9e3cdf445d3555cf28ac2e1d22c952`.
+Its immutable manifest digest `sha256:6240d4d5ac4fea897d84e7c7b515d815f0963bf663234533600452ad8ba8722a`
+was copied to the dedicated ECR repository with matching configuration/digest.
+The new ECR basic scan reports two critical, five high and six medium findings;
+the configured fixable-vulnerability gate passes. The old releases cannot be
+used for rollback. DeployLab [PR #5](https://github.com/SwapnajXD/DeployLab/pull/5)
+records the correction. Protected main [run 52338133339](https://github.com/SwapnajXD/DeployLab/actions/runs/52338133339)
+passed validation and GHCR publication for commit `345ea7e2785d2f81c5523ede385a0b56318f3580`,
+with manifest digest `sha256:49f0d7612098b56b49789714930782a4835af5230ff31eaee840326f3a7c59ec`.
+Its gated report contains zero fixable HIGH/CRITICAL findings, and the exact
+manifest and configuration digests were verified after copying to ECR. The
+second ECR basic scan reports the same severity counts as the first corrected
+release. These two new releases have the same patched runtime and distinct
+release metadata for the promotion/rollback exercise. Their validated AWS
+inputs differ only in application image digest and source commit.
 
 Galaxy continued to return HTTP 503. The private bootstrap archive was instead
 built from the official upstream exact release commits for `amazon.aws` 10.3.2
@@ -85,8 +102,12 @@ playbook syntax checks passed. The archive was uploaded with a create-only
 condition and verified by version ID and checksum after download. Dev AWS release
 inputs were prepared with a 600-second initial health grace period to allow
 package installation; isolated AWS backend initialization and validation passed
-with S3 native locking configured. Live lock acquisition, dev deployment, runtime
-acceptance, teardown and billing audit remain pending.
+with S3 native locking configured. The controller role was corrected to avoid
+unconditional Docker container recreation on each run; 11 configuration checks,
+29 offline release/metadata/secret/runtime scenarios and all four playbook syntax
+checks passed. The corrected package was published under a new immutable v3 key
+and independently verified by download and checksum. Live lock acquisition, dev
+deployment, runtime acceptance, teardown and billing audit remain pending.
 
 ## Deferred and unverified
 
