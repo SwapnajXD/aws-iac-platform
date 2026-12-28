@@ -49,9 +49,14 @@ exact platform Project tag was returned by the initial regional inventory.
 The separate `bootstrap/aws` root and dev AWS demonstration inputs are prepared.
 The [AWS demonstration runbook](aws-demonstration.md) records the required
 screenshots, acceptance gates and full dependency cleanup. No AWS resources
-were created, changed or deleted. Budget/credit confirmation, operator plan and
-apply authorization, ECR publication, SSM controller setup and live acceptance
-remain open.
+were created, changed or deleted. All five Terraform roots passed backend-free
+validation and recursive formatting checks. The pinned Ansible controller SDK
+was installed privately and authenticated through the short-lived CLI credential
+process; Session Manager plugin 1.2.936.0 was verified against the AWS signing
+key and extracted locally. Galaxy returned HTTP 503 for the required pinned
+collections despite retry and direct artifact checks, so the bootstrap package
+remains pending. Budget/credit confirmation, operator plan and apply authorization,
+ECR publication and live acceptance remain open.
 
 ## Deferred and unverified
 
