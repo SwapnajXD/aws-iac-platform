@@ -106,8 +106,13 @@ with S3 native locking configured. The controller role was corrected to avoid
 unconditional Docker container recreation on each run; 11 configuration checks,
 29 offline release/metadata/secret/runtime scenarios and all four playbook syntax
 checks passed. The corrected package was published under a new immutable v3 key
-and independently verified by download and checksum. Live lock acquisition, dev
-deployment, runtime acceptance, teardown and billing audit remain pending.
+and independently verified by download and checksum. The explicitly authorized
+AWS dev Release A plan succeeded with 47 additions, zero changes and zero
+deletions. Review confirmed four subnets, one NAT gateway, a public ALB and one
+desired private EC2 instance with required IMDSv2 and encrypted gp3 storage.
+Native S3 lock acquisition and release were verified via retained version and
+delete-marker metadata. The operator must apply the exact saved plan; runtime
+acceptance, teardown and billing audit remain pending.
 
 ## Deferred and unverified
 
