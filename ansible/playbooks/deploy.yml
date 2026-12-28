@@ -2,6 +2,8 @@
 - name: Configure the desired application release on running instances
   hosts: "env_{{ lookup('env', 'DEPLOY_ENV') }}"
   become: true
+  vars_files:
+    - ../group_vars/all.yml
   serial: 1
   any_errors_fatal: true
   roles:

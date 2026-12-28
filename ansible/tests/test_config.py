@@ -13,7 +13,13 @@ def test_inventory_is_filtered_and_uses_ssm():
     assert inventory["filters"]["instance-state-name"] == "running"
     assert inventory["filters"]["tag:Project"] == "aws-iac-platform"
     assert "tag:Environment" in inventory["filters"]
-    assert "amazon.aws.aws_ssm" in inventory["compose"]["ansible_connection"]
+    assert inventory["hostnames"] == ["instance-id"]
+    assert inventory["compose"]["ansible_connection"] == "'amazon.aws.aws_ssm'"
+    assert inventory["compose"]["ansible_aws_ssm_bucket_sse_mode"] == "'AES256'"
+    assert "ansible_aws_ssm_bucket_name" not in inventory["compose"]
+    group_vars = yaml.safe_load((ROOT / "inventory/group_vars/all.yml").read_text())
+    assert "ANSIBLE_SSM_TRANSFER_BUCKET" in group_vars["ansible_aws_ssm_bucket_name"]
+    assert group_vars["ansible_remote_tmp"].startswith("/tmp/")
     requirements = yaml.safe_load((ROOT / "requirements.yml").read_text())
     amazon_aws = next(item for item in requirements["collections"] if item["name"] == "amazon.aws")
     assert amazon_aws["version"] == "10.3.2"
@@ -23,6 +29,15 @@ def test_bootstrap_and_controller_share_roles():
     bootstrap = yaml.safe_load((ROOT / "playbooks/bootstrap.yml").read_text())[0]
     deploy = yaml.safe_load((ROOT / "playbooks/deploy.yml").read_text())[0]
     assert bootstrap["roles"] == deploy["roles"] == ["base", "docker", "application"]
+    verify = yaml.safe_load((ROOT / "playbooks/verify.yml").read_text())[0]
+    assert bootstrap["vars_files"] == deploy["vars_files"] == verify["vars_files"] == ["../group_vars/all.yml"]
+
+
+def test_amazon_linux_bootstrap_preserves_curl_minimal():
+    tasks = yaml.safe_load((ROOT / "roles/base/tasks/main.yml").read_text())
+    packages = tasks[0]["ansible.builtin.dnf"]["name"]
+    assert "curl-minimal" in packages
+    assert "curl" not in packages
 
 
 def test_unchanged_application_config_does_not_force_container_recreation():

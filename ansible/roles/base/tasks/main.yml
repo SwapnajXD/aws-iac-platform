@@ -3,7 +3,7 @@
   ansible.builtin.dnf:
     name:
       - ca-certificates
-      - curl
+      - curl-minimal
       - awscli-2
     state: present
 - name: Ensure time synchronization service is enabled

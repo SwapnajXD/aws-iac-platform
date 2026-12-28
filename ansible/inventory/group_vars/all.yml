@@ -1,0 +1,6 @@
+---
+# Constructed inventory compose disables lookups. Resolve the controller's
+# transfer bucket when host variables are templated for the SSM connection.
+ansible_aws_ssm_bucket_name: "{{ lookup('ansible.builtin.env', 'ANSIBLE_SSM_TRANSFER_BUCKET') }}"
+# The session user cannot write inside the EC2 login user's home directory.
+ansible_remote_tmp: /tmp/.ansible-ssm

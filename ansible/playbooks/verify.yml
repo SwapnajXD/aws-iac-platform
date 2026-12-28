@@ -3,6 +3,8 @@
   hosts: "env_{{ lookup('env', 'DEPLOY_ENV') }}"
   become: true
   gather_facts: false
+  vars_files:
+    - ../group_vars/all.yml
   tasks:
     - name: Validate the selected immutable release before verification
       ansible.builtin.include_role:
