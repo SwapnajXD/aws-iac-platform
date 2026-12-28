@@ -35,7 +35,7 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          for root in bootstrap environments/dev environments/staging environments/prod; do
+          for root in bootstrap bootstrap/aws environments/dev environments/staging environments/prod; do
             data_dir="${RUNNER_TEMP}/tfdata-${root//\//-}"
             mkdir -p "$data_dir"
             TF_DATA_DIR="$data_dir" terraform -chdir="$root" init -backend=false -input=false -lockfile=readonly
