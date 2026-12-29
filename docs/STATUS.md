@@ -114,12 +114,52 @@ Native S3 lock acquisition and release were verified via retained version and
 delete-marker metadata. The operator must apply the exact saved plan; runtime
 acceptance, teardown and billing audit remain pending.
 
+### AWS dev partial apply, recovery and out-of-band deletion
+
+On 2026-12-28 the operator applied the reviewed 47-addition dev plan. AWS
+created 39 managed resource instances before the ASG capacity waiter failed
+on a newly created Auto Scaling service-linked role. AWS subsequently created
+one InService private instance. Read-only AWS and Terraform-state comparison
+verified the existing ASG configuration; Terraform untaint cleared only that
+instance's taint metadata, retaining the remote state lineage and all resource
+identities. The initial cloud-init run encountered the Amazon Linux 2023
+`curl-minimal` package conflict. Canonical SSM deployment also exposed
+constructed-inventory literal/lookup and session temporary-directory issues.
+The corrected roles, inventory, explicit playbook defaults and CloudWatch Agent
+schema fixes were committed, tested and packaged as immutable Ansible v5.
+Validation against the installed AWS CloudWatch Agent JSON schema passed all
+four monitoring flag combinations. The corrected canonical deployment recap
+was `ok=24 changed=3 unreachable=0 failed=0`; verification was
+`ok=16 changed=0 unreachable=0 failed=0`. All five ALB endpoints returned 200
+before the final CloudWatch correction. No second-run idempotency, rollout or
+rollback acceptance is claimed. The final recovery plan was reviewed with eight
+additions, two updates and zero deletions, but no operator apply was recorded.
+
+On 2026-12-29 the read-only resume check found the remote S3 state bucket missing.
+CloudTrail recorded successful `DeleteLoadBalancer`, `DeleteRepository`,
+`DeleteBucket`, `DeleteNatGateway` and `DeleteVpc` management calls from an IAM
+user identity on the previous evening (22:36–23:16 IST). The operator has not
+yet confirmed their origin. ECR, S3 demo buckets, ALB, target groups, VPC, NAT,
+EC2, EBS, public Elastic IPs, and the checked CloudWatch resources were absent
+from the current regional inventory. One orphaned ASG with desired capacity one
+and zero instances, two project IAM roles and one instance profile remain. ASG
+activities fail because the target groups no longer exist. The unrelated
+IceLedger bucket remains present. Local private state backups and sanitized
+acceptance evidence are retained; the old recovery plan cannot be applied with
+the backend gone. No state reconstruction, resource recreation or cleanup of the
+remaining objects occurred during this resume check. Full cleanup acceptance
+and the billing audit remain pending.
+
 ## Deferred and unverified
 
-- **Real AWS:** account access is now verified; live acceptance remains pending. No production deployment,
-  canonical SSM execution, AWS IAM/IMDS enforcement, CloudWatch delivery, live
-  native state locking, costs or AWS cleanup acceptance is claimed. ECR publication
-  and AWS bucket protections have been verified as described above.
+- **Real AWS:** bootstrap, native state locking, ECR publication, private EC2,
+  required IMDSv2 configuration and canonical SSM deployment/verification passed
+  in the dev exercise described above. Full AWS acceptance remains incomplete:
+  the final Terraform recovery apply, convergence, repeated deployment idempotency,
+  container IMDS/credential isolation, CloudWatch delivery and alarm recovery,
+  controlled rollback/replacement, OIDC delivery, residual cleanup and billing
+  audit are outstanding. The remote state bucket and most demo resources were
+  subsequently deleted outside the recorded Terraform workflow.
 - **Delivery model:** local operator authorization is not independent approval.
   GitHub-executed Floci CD and protected environment settings are not accepted
   by the local controller result. Blue/green remains deferred.
