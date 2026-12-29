@@ -1,6 +1,6 @@
 # Short-lived real AWS demonstration
 
-The agreed Floci scope is already accepted. This is a separate dev-only AWS acceptance window in `ap-south-1`. The operator executes every approved Terraform apply and destroy. Keep the existing Floci backend and existing unrelated AWS resources intact. Cloud verification is pending until evidence has been collected.
+The agreed Floci scope is already accepted. This is a separate dev-only AWS acceptance window in `ap-south-1`. The operator executes every approved Terraform apply and destroy. Keep the existing Floci backend and existing unrelated AWS resources intact. The 2026-12-29 AWS dev exercise passed its bounded lifecycle and residual cleanup audit. Its state backend was intentionally removed; this is a future execution runbook. See [AWS evidence](aws-evidence.md).
 
 ## Before the window
 

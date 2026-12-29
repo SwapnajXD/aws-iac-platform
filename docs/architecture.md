@@ -1,8 +1,8 @@
 # Architecture and engineering decisions
 
 The platform separates infrastructure state, immutable application releases,
-configuration and verification. Its **Floci dev runtime is accepted**; the AWS
-deployment architecture is implemented configuration, not a deployed AWS system.
+configuration and verification. Both the **Floci dev runtime** and the bounded **real AWS dev lifecycle** were
+verified. The AWS demonstration has been torn down; see [AWS evidence](aws-evidence.md).
 
 ## Infrastructure model
 

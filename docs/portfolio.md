@@ -2,7 +2,7 @@
 
 ## GitHub description
 
-Terraform and Ansible platform for EC2 ASG/ALB application delivery, validated with Floci: immutable A→B→A rollback, guarded state, Prometheus/Grafana/Loki/Telegram, systemd supervision and 39.729s controlled recovery. Real AWS deployment deferred.
+Terraform and Ansible platform for EC2 ASG/ALB application delivery, validated locally with Floci and on AWS dev: immutable A→B→A rollback, native S3 locking, SSM, CloudWatch and verified teardown of 67 AWS resources.
 
 Suggested topics: `terraform`, `ansible`, `devops`, `infrastructure-as-code`,
 `github-actions`, `docker`, `prometheus`, `grafana`, `loki`, `floci`.
@@ -23,9 +23,11 @@ A controlled restart recovered the application in **39.729 seconds against a
 preserving backend history and unrelated resources; maintenance ownership was
 released only after final acceptance.
 
-This is an emulator-validated engineering project. Real AWS deployment is
-deferred until an account is available; production AWS, zero downtime and
-independently approved CD are not claimed.
+The real AWS dev demonstration also verified ECR publication, native state locking,
+private EC2/SSM deployment, CloudWatch telemetry, immutable promotion and rollback,
+and complete teardown of 67 Terraform resource instances. All five ALB endpoints
+returned HTTP 200 after each completed transition. Production deployment, HA,
+zero downtime and independently approved CD remain outside the accepted scope.
 
 ## Resume entry
 
@@ -33,9 +35,14 @@ independently approved CD are not claimed.
 
 - Built modular EC2 ASG/ALB infrastructure and automated immutable Release A → B → A deployment/rollback in Floci, with saved-plan authorization and verified state locking/convergence.
 - Integrated Prometheus, Grafana, sanitized Loki logs and Telegram alerting; implemented guarded systemd supervision with one restart owner and bounded recovery.
-- Verified application recovery in **39.729s against a 300s budget** and completed scoped ASG cleanup/redeployment while preserving backend history and unrelated resources. Real AWS deployment deferred.
+- Verified local application recovery in **39.729s against a 300s budget**; deployed real AWS dev, exercised immutable release promotion and rollback, and verified cleanup of **67 Terraform resources** with zero active project resources remaining.
 
-## Integrated demonstration evidence
+## Real AWS demonstration evidence
+
+See the [AWS screenshot and acceptance index](aws-evidence.md) for the live dev
+network, application, SSM, CloudWatch, deployment and cleanup evidence.
+
+## Integrated Floci demonstration evidence
 
 Use the [final screenshot collection guide](screenshots.md) for URLs, navigation,
 read-only receipt commands, filenames, redaction and exact README placement.
@@ -64,7 +71,7 @@ existing screenshot is unavailable, use the diagram and a clearly labeled
 summary of retained evidence; do not rerun infrastructure to create one. No
 private screenshots or diagnostic exports are included in this PR.
 
-All six supplied captures are now integrated: three primary images and three
+All six supplied Floci captures are integrated: three primary images and three
 supporting images. See the [final export inventory](screenshots.md#final-integrated-exports).
 Grafana shows a controlled demonstration workload; terminal images are formatted
 retained-receipt summaries; Telegram shows a synthetic delivery test. Supervisor
@@ -80,8 +87,8 @@ AWS, independent-approval, lossless-logging or zero-downtime claim.
 3. **Operations (45s):** show metrics/logs/alert evidence and the 39.729s recovery
    result; distinguish systemd recovery from Docker's disabled restart policy.
 4. **Closure and limits (30s):** show successful cleanup/redeployment and released
-   ownership, then state that real AWS, production HA and zero downtime remain
-   unvalidated. Describe a measured limitation rather than hiding it.
+   ownership, then show the real AWS final cleanup audit. Production HA and zero
+   downtime remain unvalidated. Describe a measured limitation rather than hiding it.
 
 Link the repository and README in GitHub/LinkedIn/resume entries. Keep raw audit
 records out of the recruiter path; [STATUS.md](STATUS.md) and the diagrams provide

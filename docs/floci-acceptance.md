@@ -37,7 +37,7 @@ group; no blue/green listener switch or zero-downtime release is claimed.
 457.1-second outage exceeded 300 seconds. This historical breach remains
 unremediated and is not relabeled as passed by later recovery results. It and
 extended soak/telemetry/boot testing are outside the completed portfolio scope.
-**Real AWS deployment is deferred until an account is available.** Local success
+**This record covers the local Floci exercise.** The later [real AWS dev exercise](aws-evidence.md) is separately verified. Local success
 does not establish AWS IAM, SSM, ECR, CloudWatch, availability or production CD.
 
 ## Exact public release identities
@@ -112,7 +112,7 @@ Graceful Floci shutdown stops running EC2 guests and persists them as stopped. S
 
 **Emulator validated:** both isolated releases; persistent Terraform infrastructure/state; catalog activation and A recovery; A → B → A managed replacement, healthy actual ALB traffic, release/runtime identity, isolation checks and strict convergence. Successful release rollback does not prove failure-triggered automatic rollback, application self-healing, CloudWatch delivery, canonical Ansible/SSM deployment or GitHub-executed Floci CD. Artemis controller CI/CD is accepted separately above.
 
-**Real AWS pending:** approved IAM/OIDC, ECR handoff/publication, artifact and SSM transfer buckets, S3 native locking, SSM agent/controller path, Docker/Ansible bootstrap and idempotence, IMDS/credential isolation, real ASG health/warmup/replacement, monitoring/logging/alerts, costs and cleanup. Floci uses DynamoDB locking; AWS remains on native S3 locking with Terraform >=1.10. Blue/green remains deferred.
+**Real AWS follow-up:** the bounded dev lifecycle subsequently passed as recorded in [AWS evidence](aws-evidence.md). AWS OIDC delivery, container credential isolation, natural alarm/SNS delivery and actual spending remain unverified. Floci uses DynamoDB locking; AWS uses native S3 locking with Terraform >=1.10. Blue/green remains deferred.
 
 Floci overrides guest CMD with `tail -f /dev/null`; the application is a background process, so a running container/ASG InService/refresh Successful is insufficient proof of readiness or self-healing. IMDS identity remains reachable in the guest; the tested credential endpoint was denied/absent with no profile. This is not equivalent to AWS host/container IMDS isolation. A configured 90% minimum healthy capacity and 180-second warmup did not prevent terminate-before-replace emulator outage.
 

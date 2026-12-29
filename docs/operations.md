@@ -1,9 +1,9 @@
 # Monitoring, cost, and cleanup safeguards
 
 Current local operations and command reference: [runbook](runbook.md). The agreed
-Floci lifecycle is complete; [STATUS.md](STATUS.md) is authoritative. AWS sections
-below describe implemented configuration and future prerequisites, not live AWS
-acceptance or permission to execute.
+Floci lifecycle and the bounded AWS dev demonstration are complete;
+[STATUS.md](STATUS.md) is authoritative. The following configuration and future
+operating prerequisites apply to any new approved deployment.
 
 ## Native AWS observability
 
@@ -29,7 +29,7 @@ Ansible obtains a short-lived IMDSv2 token from the host with a two-second timeo
 
 DeployLab already accepts validated `EC2_INSTANCE_ID`; runtime identity gives that value precedence over optional container metadata discovery. The host passes only validated `AWS_REGION`, `AVAILABILITY_ZONE` and `EC2_INSTANCE_ID`. Missing or malformed optional metadata is omitted; verification expects the same values or null. A valid discovered region must match the selected deployment region. No upstream application change is needed.
 
-The SSM verification playbook checks HTTP 200 from `/`, `/healthz`, and `/readyz`, then checks `/version` for exact `APP_VERSION`, `GIT_SHA`, `IMAGE_DIGEST`, and `APP_ENV` matches to the Terraform release/environment output. The same settings file is passed to deploy and verification. Rollback selects a previous immutable manifest, so Terraform bootstrap, SSM redeployment, and replacement instances converge on that prior release's identical settings. The Floci DeployLab path uses its native non-root guest startup adapter and genuine emulator placement/identity; Nginx remains the fallback. Neither path validates the canonical AWS Docker/SSM/IMDS boundary.
+The SSM verification playbook checks HTTP 200 from `/`, `/healthz`, and `/readyz`, then checks `/version` for exact `APP_VERSION`, `GIT_SHA`, `IMAGE_DIGEST`, and `APP_ENV` matches to the Terraform release/environment output. The same settings file is passed to deploy and verification. Rollback selects a previous immutable manifest, so Terraform bootstrap, SSM redeployment, and replacement instances converge on that prior release's identical settings. The Floci DeployLab path uses its native non-root guest startup adapter and genuine emulator placement/identity; Nginx remains the fallback. The real AWS dev exercise subsequently verified Docker deployment and canonical SSM operation; container credential isolation remains unverified.
 
 Application logs continue through the configured Docker `awslogs` driver with structured JSON stdout; runtime metadata, IMDS tokens, and secret values must not be logged. `EXPERIMENT_TOKEN` remains in the existing optional Secrets Manager path with `no_log`; experiments remain disabled unless explicitly configured and reviewed. DeployLab `/metrics` is not scraped by CloudWatch and requires an access decision before exposing it through the public ALB.
 
@@ -86,7 +86,8 @@ startup/controller telemetry, host reboot/shutdown and automatic application
 self-healing/rollback are not claimed. Systemd supervises Floci, not every guest
 application process. Keep private management endpoints and monitoring restricted.
 
-Canonical AWS Docker/Ansible/SSM, ECR, IAM/IMDS, CloudWatch/SNS/Budgets and real
-ASG health behavior remain unvalidated. Deployment is deferred until an AWS
-account is available; the cost and cleanup safeguards above are future design
-requirements. No new live operation follows from this documentation closure.
+Real AWS dev deployment, native state locking, ECR, SSM/Ansible, ASG refresh,
+CloudWatch log/metric delivery, a synthetic alarm transition and full cleanup
+were verified. Container credential isolation, metric-triggered SNS delivery,
+AWS Budgets and final actual spend remain unverified. The cost and cleanup
+safeguards above apply to future authorized demonstrations.

@@ -1,8 +1,10 @@
 # Project status
 
-**Final decision: GO — agreed Floci infrastructure and lifecycle scope complete.**
+**Final decision: GO — bounded Floci and real AWS dev lifecycle demonstrations complete.**
 
-Updated 2026-12-20. The final cleanup/redeployment receipt, application acceptance
+Current closeout: 2026-12-29. The real AWS dev deployment, promotion, rollback and complete cleanup passed. The reviewed AWS screenshot collection is linked in [AWS evidence](aws-evidence.md). Actual spending remains unverified.
+
+Local Floci closeout, 2026-12-20. The final cleanup/redeployment receipt, application acceptance
 and archived maintenance lease were reviewed locally. No live operation or
 completed acceptance test was repeated for documentation closure.
 
@@ -187,8 +189,10 @@ ECR repositories, CloudWatch logs/alarms/dashboards and project IAM roles/profil
 Nine historical entries remained in the tagging index; direct lookup confirmed
 each is terminated, deleted or absent. The existing IceLedger bucket remains.
 The 67-resource teardown and residual-resource audit passed. Billing records
-and final actual credit-adjusted spending remain pending. The AWS evidence
-screenshots are operator-held until the final collection is supplied.
+and final actual credit-adjusted spending remain pending. The operator supplied
+27 screenshots; 24 distinct reviewed exports are integrated in the
+[AWS evidence index](aws-evidence.md). Originals and three historical/duplicate
+captures remain private.
 
 ## Deferred and unverified
 

@@ -245,9 +245,11 @@ lock. Any failure retains the lease/evidence; reconcile actual state before retr
 
 ## AWS boundary
 
-Real AWS deployment is deferred until an account is available. Its path requires
-approved short-lived identities, real IAM/OIDC, ECR handoff, SSM connectivity,
-private encrypted storage, native S3 locking, costs and external protection review.
-Do not use emulator endpoints, dummy credentials or local emulated roles there.
-[AWS workflow design](ci-cd.md) and [Ansible](../ansible/README.md) describe future
-configuration; they are not an AWS deployment authorization or acceptance claim.
+Real AWS dev deployment and teardown were verified on 2026-12-29. Use a fresh
+approved maintenance window and the [AWS demonstration runbook](aws-demonstration.md)
+for any future execution. The demo state backend was intentionally removed after
+backup; historical saved plans must not be replayed. AWS uses approved short-lived
+identities, immutable ECR images, SSM and S3 native locking. Select the AWS target
+explicitly before initialization. The [AWS CI/CD workflow design](ci-cd.md) still
+requires separately reviewed OIDC trust and protected environments. See the
+[accepted evidence](aws-evidence.md) and [project status](STATUS.md).

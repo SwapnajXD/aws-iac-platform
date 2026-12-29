@@ -1,5 +1,7 @@
 # Portfolio screenshots — final integration and collection reference
 
+The subsequent real AWS demonstration screenshots are integrated in the [AWS evidence index](aws-evidence.md). This guide documents the earlier Floci collection.
+
 **Collection is complete.** All six supplied captures are integrated below;
 no additional screenshots or live acceptance runs are required. The capture
 recipes are retained as reference, not outstanding work.

@@ -24,7 +24,7 @@ With `nat_strategy = "none"`, private instances have no default internet route. 
 
 ## Floci and AWS boundary
 
-Floci mode installs and starts Nginx directly inside the emulated EC2 container; it does not exercise nested Docker, private ECR authentication, AWS SSM, or AWS ASG instance refresh. AWS mode uses Docker, optional ECR login, and an AWS AMI. ALB API resources are modeled through Floci, but live AWS listener, certificate, target health, access-log delivery, and replacement behavior remain unverified.
+Floci mode installs and starts Nginx directly inside the emulated EC2 container; it does not exercise nested Docker, private ECR authentication, AWS SSM, or AWS ASG instance refresh. AWS mode uses Docker, optional ECR login, and an AWS AMI. The real AWS dev exercise subsequently verified HTTP listener operation, healthy targets and two successful ASG refreshes. Certificate/HTTPS and ALB access-log delivery remain unverified.
 
 ALB health path and thresholds configure both existing target groups. HTTP/HTTPS behavior is unchanged: HTTP forwarding when there is no certificate; HTTP redirect plus HTTPS when a certificate is configured. The ASG remains attached to blue, with the existing weights unchanged; no blue/green deployment or rollback behavior is added.
 

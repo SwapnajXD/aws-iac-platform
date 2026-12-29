@@ -149,7 +149,7 @@ export DEPLOYLAB_SMOKE_KIT="$PWD"
 
 Use the existing approved Hermes SSH destination instead of `hermes` if your SSH configuration requires a different destination. The regenerated kit retains the same GHCR digest, AMI `ami-b31ea5936cd4a61b1` and bundled/prior catalog mappings. Its guards have offline fixture coverage; actual Docker loopback bindings/labels remain runtime acceptance checks. No runtime execution is authorized by these transfer commands.
 
-Retain evidence and release bundles. Confirm that this emulator's labeled guest/helpers/networks are gone; do not use Docker prune or remove unrelated project containers. No scheduled cleanup or public/self-hosted PR runner is added. Only after this isolated result passes should a separately reviewed plan propose updating the existing dev ASG and later testing replacement/rollback. Real AWS acceptance remains a future mandatory milestone.
+Retain evidence and release bundles. Confirm that this emulator's labeled guest/helpers/networks are gone; do not use Docker prune or remove unrelated project containers. No scheduled cleanup or public/self-hosted PR runner is added. Only after this isolated result passes should a separately reviewed plan propose updating the existing dev ASG and later testing replacement/rollback. The later bounded AWS dev acceptance is recorded in [AWS evidence](aws-evidence.md).
 
 
 ## Accepted lifecycle and remaining gates
@@ -160,4 +160,4 @@ Catalog activation is a separate maintenance operation. Graceful Floci shutdown 
 
 Application rollback selects the original accepted release inputs through a new reviewed plan; retain the combined catalog and both immutable mappings. A previous-catalog fallback is only for failed catalog activation before B has ever been deployed, with reviewed prerequisites. It is not the current A/B application rollback method. Historical private scripts/backup paths must be reviewed against the current baseline before reuse.
 
-Private local CI/CD, log shipping/monitoring, systemd recovery and scoped lifecycle acceptance subsequently passed as recorded in [STATUS.md](STATUS.md). The canonical AWS Ansible host/Docker/SSM path, application failure-triggered recovery and real AWS acceptance remain unverified. The successful manual release loop does not prove tail-PID-1 app supervision or real AWS instance-refresh health semantics.
+Private local CI/CD, log shipping/monitoring, systemd recovery and scoped lifecycle acceptance subsequently passed as recorded in [STATUS.md](STATUS.md). The later AWS dev demonstration verified canonical Ansible/Docker/SSM and successful instance refreshes. Application failure-triggered automatic recovery and tail-PID-1 supervision remain unverified.

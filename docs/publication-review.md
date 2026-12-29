@@ -44,8 +44,8 @@ Earlier accepted A/B/rollback, monitoring and restart evidence is reused;
 
 Source and documentation do not claim production AWS, zero downtime,
 independent reviewer approval, host reboot acceptance, automatic application
-rollback or complete long-term telemetry. AWS deployment is deferred until an
-account is available. Historical catalog maintenance exceeded 300 seconds;
+rollback or complete long-term telemetry. The later real AWS dev lifecycle and cleanup are separately recorded in
+[the AWS evidence index](aws-evidence.md). Historical catalog maintenance exceeded 300 seconds;
 that limitation remains visible rather than being silently marked passed.
 
 ## Closeout checks

@@ -142,3 +142,15 @@ README with objective, architecture, prerequisites, setup order, workflows, depl
 
 - [x] Implement minimal trusted private Floci plan/approval/exact apply/verification automation and offline failure guards (2026-12-16).
 - [ ] Accept that automation live after exact reviewed-source hosted CI, Artemis private registry and explicit local operator plan-hash authorization; existing manual A → B → A evidence is not a workflow runtime result.
+
+
+### Real AWS dev closeout — 2026-12-29
+
+- [x] Real AWS dev state with native S3 locking, private EC2 ASG, public ALB, ECR and canonical SSM/Ansible deployment and verification.
+- [x] Zero-change Terraform convergence and repeat Ansible deployment without forced container recreation (three other tasks reported changes).
+- [x] Native CloudWatch logs/metrics, 180 successful demonstration requests and synthetic alarm-state transitions.
+- [x] Immutable application promotion and rollback with two successful ASG instance refreshes.
+- [x] Operator-approved teardown of 47 dev and 20 bootstrap resources; independent residual-resource audit passed.
+- [ ] Actual credit-adjusted spend (IAM operator has no Billing access), separately reviewed AWS OIDC workflow acceptance, container credential-isolation testing, natural metric-triggered SNS delivery, deliberate failed-readiness rollback and production/staging HA/advanced lifecycle tests.
+
+The bounded portfolio demonstration is complete. Remaining specification gates are recorded as deferred or unverified in [STATUS.md](docs/STATUS.md); see [AWS evidence](docs/aws-evidence.md).

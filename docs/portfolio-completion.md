@@ -22,6 +22,8 @@ private. Do not replay an old recovery attempt or reacquire/release its lease.
 The [README](../README.md) provides the recruiter overview, [architecture](architecture.md)
 explains the design, [runbook](runbook.md) documents future commands, and
 [portfolio material](portfolio.md) supplies copy and screenshot guidance.
-Real AWS deployment remains deferred until an account is available. The known
+A separate real AWS dev demonstration was completed on 2026-12-29, including
+immutable release promotion/rollback, monitoring and complete 67-resource
+cleanup. See [AWS evidence](aws-evidence.md). The known
 catalog-maintenance timing breach, extended soak/telemetry and host-boot limits
 remain documented future work; they do not reopen the accepted local scope.
