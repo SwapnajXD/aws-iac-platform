@@ -150,16 +150,55 @@ the backend gone. No state reconstruction, resource recreation or cleanup of the
 remaining objects occurred during this resume check. Full cleanup acceptance
 and the billing audit remain pending.
 
+### AWS dev rebuild, lifecycle verification and teardown (2026-12-29)
+
+The operator confirmed the previous out-of-band deletion. The authorized orphan
+ASG (zero instances), two IAM roles and instance profile were removed. The
+operator applied a fresh isolated bootstrap plan (20 additions) and dev plan
+(47 additions), using the original two security-gated releases and checksum-
+verified Ansible v5 artifact. Terraform state had 47 managed instances and no
+taint. The private ASG instance became a healthy ALB target; all five endpoints
+returned HTTP 200 and the expected Release A commit. Live canonical SSM
+verification passed (`ok=16 changed=0 unreachable=0 failed=0`). A repeated
+Ansible deployment passed (`ok=24 changed=3 unreachable=0 failed=0`), without
+recreating the application container. Changes were CloudWatch configuration,
+ECR authentication and sanitized deployment-event recording. Terraform
+convergence returned zero additions, changes and deletions.
+
+180 bounded GET requests returned HTTP 200; real ALB request datapoints,
+application/bootstrap/deployment log stream events and memory/disk metrics
+were confirmed. A deliberate synthetic ALB 5xx alarm state test recorded
+OK → ALARM → OK without inducing an application fault or sending notifications.
+The operator applied reviewed two-update Release B and rollback A plans. Both
+ASG instance refreshes completed successfully (959.445s and 957.764s respectively,
+including configured warm-up and old-instance retirement); all five ALB
+endpoints returned HTTP 200 with each exact intended commit after completion.
+Release A → B → A used separately validated immutable image digests; B was a
+release-metadata-only change. These are complete refresh durations, not measured
+outage durations or a zero-downtime claim.
+
+The operator applied the reviewed dev teardown (47 destroyed). Remote state was
+verified empty and state history backed up privately before the dedicated S3
+stores and ECR images were emptied. The operator applied the bootstrap teardown
+(20 destroyed). Final service-specific inventory verified zero active project
+EC2 instances, ASGs, ALBs, NAT gateways, EIPs, EBS volumes/snapshots, VPCs,
+endpoints, network interfaces, launch templates, target groups, demo S3 buckets,
+ECR repositories, CloudWatch logs/alarms/dashboards and project IAM roles/profiles.
+Nine historical entries remained in the tagging index; direct lookup confirmed
+each is terminated, deleted or absent. The existing IceLedger bucket remains.
+The 67-resource teardown and residual-resource audit passed. Billing records
+and final actual credit-adjusted spending remain pending. The AWS evidence
+screenshots are operator-held until the final collection is supplied.
+
 ## Deferred and unverified
 
-- **Real AWS:** bootstrap, native state locking, ECR publication, private EC2,
-  required IMDSv2 configuration and canonical SSM deployment/verification passed
-  in the dev exercise described above. Full AWS acceptance remains incomplete:
-  the final Terraform recovery apply, convergence, repeated deployment idempotency,
-  container IMDS/credential isolation, CloudWatch delivery and alarm recovery,
-  controlled rollback/replacement, OIDC delivery, residual cleanup and billing
-  audit are outstanding. The remote state bucket and most demo resources were
-  subsequently deleted outside the recorded Terraform workflow.
+- **Real AWS:** bounded dev infrastructure, state locking, ECR publication,
+  canonical SSM verification, Terraform convergence, repeat deployment, native
+  metrics/logs, synthetic alarm transition, A → B → A replacement/rollback and
+  residual cleanup passed as described above. Billing audit, independent AWS
+  OIDC deployment workflow acceptance, container credential-isolation test,
+  natural metric-triggered alarm/SNS delivery, production HA and production
+  deployment remain unverified.
 - **Delivery model:** local operator authorization is not independent approval.
   GitHub-executed Floci CD and protected environment settings are not accepted
   by the local controller result. Blue/green remains deferred.
